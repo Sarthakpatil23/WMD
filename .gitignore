@@ -1,0 +1,30 @@
+# Environment variables & secrets (NEVER commit secrets!)
+.env
+.env.*
+!.env.example
+
+# Dependencies & build output
+node_modules/
+dist/
+build/
+coverage/
+
+# Local DriftZero runtime state & temporary worktrees
+.driftzero/
+worktrees/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+
+# Logs (authentic shift logs go in runs/, scratch logs ignored)
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
