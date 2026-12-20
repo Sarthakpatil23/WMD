@@ -11,6 +11,7 @@ coverage/
 
 # Local DriftZero runtime state & temporary worktrees
 .driftzero/
+.scannerwork/
 worktrees/
 *.sqlite
 *.sqlite-wal
