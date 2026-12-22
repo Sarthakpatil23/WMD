@@ -113,6 +113,14 @@ describe("GitHub Pages Live Report Deployer", () => {
       expect(tree).toContain(".nojekyll");
       expect(tree).toContain(`reports/${shift.shift_id}/index.html`);
 
+      // Never attribute Pages deploy commits to @lark (lark@users.noreply.github.com)
+      const commitEmail = execFileSync(
+        "git",
+        ["--git-dir", bareRemote, "log", "-1", "--format=%ae", "gh-pages"],
+        { encoding: "utf8" },
+      ).trim();
+      expect(commitEmail).not.toBe("lark@users.noreply.github.com");
+
       expect(eventLogger.listEvents(shift.shift_id).some((e) => e.eventType === "REPORT_DEPLOYED")).toBe(true);
 
       // Verify Slack Block Kit attaches primary CTA button when reportUrl is passed

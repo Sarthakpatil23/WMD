@@ -214,13 +214,27 @@ export async function deployMorningReportToGitHubPages(
     let commitSha: string | null = null;
 
     if (statusOut.stdout.trim().length > 0 || !clonedExistingBranch) {
+      const hasGitName = await exec("git", ["config", "user.name"], { cwd: tmpDir }).then(
+        (res) => res.stdout.trim().length > 0,
+        () => false,
+      );
+      const hasGitEmail = await exec("git", ["config", "user.email"], { cwd: tmpDir }).then(
+        (res) => res.stdout.trim().length > 0,
+        () => false,
+      );
+      const identityArgs: string[] = [];
+      if (!hasGitName) {
+        identityArgs.push("-c", "user.name=Lark Bot");
+      }
+      if (!hasGitEmail) {
+        // Use RFC 2606 .invalid domain so GitHub never attributes fallback commits to an unrelated @lark user
+        identityArgs.push("-c", "user.email=lark-bot@localhost.invalid");
+      }
+
       await exec(
         "git",
         [
-          "-c",
-          "user.name=Lark Bot",
-          "-c",
-          "user.email=lark@users.noreply.github.com",
+          ...identityArgs,
           "commit",
           "--no-verify",
           "-m",
