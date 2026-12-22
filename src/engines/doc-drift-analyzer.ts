@@ -18,6 +18,7 @@ export interface DocDriftMismatch {
   readonly docFile: string;
   readonly docLine: number | null;
   readonly docSnippet: string;
+  readonly docContext: string;
   readonly codeFile: string | null;
   readonly codeLine: number | null;
   readonly codeSnippet: string;
@@ -41,7 +42,7 @@ const IGNORED_ENV_VARS = new Set([
   "TMPDIR",
 ]);
 
-const IGNORED_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage", ".driftzero", "runs"]);
+const IGNORED_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage", ".lark", ".driftzero", "runs"]);
 
 function collectFilesByPredicate(
   rootDir: string,
@@ -81,17 +82,80 @@ function collectMarkdownFiles(repoRoot: string): string[] {
   return results;
 }
 
-function extractPackageScripts(repoRoot: string): Set<string> {
+function extractPackageMetadata(repoRoot: string): { name: string | null; scripts: Set<string> } {
   const pkgPath = path.join(repoRoot, "package.json");
   if (!fs.existsSync(pkgPath)) {
-    return new Set();
+    return { name: null, scripts: new Set() };
   }
   try {
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as { scripts?: Record<string, string> };
-    return new Set(Object.keys(pkg.scripts ?? {}));
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as {
+      name?: string;
+      scripts?: Record<string, string>;
+    };
+    const name = typeof pkg.name === "string" && pkg.name.trim().length > 0 ? pkg.name.trim() : null;
+    return { name, scripts: new Set(Object.keys(pkg.scripts ?? {})) };
   } catch {
-    return new Set();
+    return { name: null, scripts: new Set() };
   }
+}
+
+function buildDocContext(lines: ReadonlyArray<string>, zeroBasedLine: number, radius = 15): string {
+  const start = Math.max(0, zeroBasedLine - radius);
+  const end = Math.min(lines.length - 1, zeroBasedLine + radius);
+  const out: string[] = [];
+  for (let idx = start; idx <= end; idx += 1) {
+    out.push(`${idx + 1}: ${lines[idx] ?? ""}`);
+  }
+  return out.join("\n").slice(0, 1800);
+}
+
+function doesRelativeImportExistInRepo(repoRoot: string, docDir: string, specifier: string): boolean {
+  const stripped = specifier.replace(/\.[cm]?js$/i, "");
+  const candidates = [
+    specifier,
+    stripped,
+    `${stripped}.ts`,
+    `${stripped}.tsx`,
+    `${stripped}.mts`,
+    `${stripped}.js`,
+    `${stripped}.mjs`,
+    `${stripped}/index.ts`,
+    `${stripped}/index.tsx`,
+    `${stripped}/index.js`,
+  ];
+
+  const baseDirs = [docDir, repoRoot, path.join(repoRoot, "src")];
+  for (const baseDir of baseDirs) {
+    for (const candidate of candidates) {
+      const resolved = path.resolve(baseDir, candidate);
+      if (!resolved.startsWith(path.resolve(repoRoot))) {
+        continue;
+      }
+      if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function isRepoOwnedImportSpecifier(
+  specifier: string,
+  packageName: string | null,
+  repoRoot: string,
+  docDir: string,
+): boolean {
+  const trimmed = specifier.trim();
+  if (trimmed.length === 0) {
+    return false;
+  }
+  if (packageName && (trimmed === packageName || trimmed.startsWith(`${packageName}/`))) {
+    return true;
+  }
+  if (trimmed.startsWith("./") || trimmed.startsWith("../")) {
+    return doesRelativeImportExistInRepo(repoRoot, docDir, trimmed);
+  }
+  return false;
 }
 
 function extractEnvVarsFromSource(
@@ -155,13 +219,27 @@ function extractExportedSymbols(
     };
 
     for (const stmt of sf.statements) {
+      if (ts.isExportDeclaration(stmt) && stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+        for (const el of stmt.exportClause.elements) {
+          record(el.name.text, el);
+        }
+        continue;
+      }
+
       const modifiers = ts.canHaveModifiers(stmt) ? ts.getModifiers(stmt) : undefined;
       const isExported = Boolean(modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
       if (!isExported) {
         continue;
       }
 
-      if ((ts.isFunctionDeclaration(stmt) || ts.isClassDeclaration(stmt)) && stmt.name) {
+      if (
+        (ts.isFunctionDeclaration(stmt) ||
+          ts.isClassDeclaration(stmt) ||
+          ts.isInterfaceDeclaration(stmt) ||
+          ts.isTypeAliasDeclaration(stmt) ||
+          ts.isEnumDeclaration(stmt)) &&
+        stmt.name
+      ) {
         record(stmt.name.text, stmt);
       } else if (ts.isVariableStatement(stmt)) {
         for (const decl of stmt.declarationList.declarations) {
@@ -199,6 +277,7 @@ function checkScriptsInDoc(
         docFile: docRel,
         docLine: i + 1,
         docSnippet: lineText.trim(),
+        docContext: buildDocContext(lines, i),
         codeFile: "package.json",
         codeLine: null,
         codeSnippet: `Available scripts: ${[...validScripts].join(", ")}`,
@@ -248,6 +327,7 @@ function checkCliFlagsInDoc(
         docFile: docRel,
         docLine: i + 1,
         docSnippet: trimmed,
+        docContext: buildDocContext(lines, i),
         codeFile: null,
         codeLine: null,
         codeSnippet: `Known CLI flags in source: ${[...validFlags].slice(0, 12).join(", ")}`,
@@ -312,6 +392,7 @@ export function verifyRelativeMarkdownLinks(
             docFile: docRel,
             docLine: i + 1,
             docSnippet: lineText.trim(),
+            docContext: buildDocContext(lines, i),
             codeFile: null,
             codeLine: null,
             codeSnippet: `Missing path: ${target}`,
@@ -335,7 +416,7 @@ export function analyzeDocDrift(repoRoot: string): ReadonlyArray<DocDriftMismatc
     return [];
   }
 
-  const validScripts = extractPackageScripts(repoRoot);
+  const { name: packageName, scripts: validScripts } = extractPackageMetadata(repoRoot);
   const codeEnvVars = extractEnvVarsFromSource(repoRoot, sourceFiles);
   const validCliFlags = extractCliFlagsFromSource(sourceFiles);
   const exportedSymbols = extractExportedSymbols(repoRoot, sourceFiles);
@@ -357,6 +438,7 @@ export function analyzeDocDrift(repoRoot: string): ReadonlyArray<DocDriftMismatc
         docFile: primaryDocRel,
         docLine: null,
         docSnippet: `Not mentioned in ${primaryDocRel} or .env.example`,
+        docContext: `Environment variable '${envName}' is referenced at ${loc.file}:${loc.line} (${loc.snippet}) but absent from documentation.`,
         codeFile: loc.file,
         codeLine: loc.line,
         codeSnippet: loc.snippet,
@@ -365,11 +447,12 @@ export function analyzeDocDrift(repoRoot: string): ReadonlyArray<DocDriftMismatc
     }
   }
 
-  // 2. Per-doc checks: stale npm scripts, stale CLI flags, stale TS import references
-  const importSymbolPattern = /import\s*\{([^}]+)\}\s*from\s*["']\.[^"']+["']/g;
+  // 2. Per-doc checks: stale npm scripts, stale CLI flags, package-aware TS import references
+  const importSymbolPattern = /import\s*\{([^}]{1,400})\}\s*from\s*["']([^"']{1,200})["']/g;
 
   for (const fullDocPath of docFiles) {
     const docRel = toRel(repoRoot, fullDocPath);
+    const docDir = path.dirname(fullDocPath);
     const content = fs.readFileSync(fullDocPath, "utf8");
     const lines = content.split(/\r?\n/);
 
@@ -383,10 +466,15 @@ export function analyzeDocDrift(repoRoot: string): ReadonlyArray<DocDriftMismatc
       for (let i = 0; i < lines.length; i += 1) {
         const lineText = lines[i] ?? "";
         for (const match of lineText.matchAll(importSymbolPattern)) {
+          const specifier = match[2] ?? "";
+          if (!isRepoOwnedImportSpecifier(specifier, packageName, repoRoot, docDir)) {
+            continue;
+          }
+
           const names = (match[1] ?? "")
             .split(",")
-            .map((part) => part.trim().split(" as ")[0]?.trim() ?? "")
-            .filter((n) => n.length > 0 && !n.startsWith("type "));
+            .map((part) => part.trim().replace(/^type\s+/, "").split(" as ")[0]?.trim() ?? "")
+            .filter((n) => n.length > 0);
 
           for (const symbol of names) {
             if (!exportedSymbols.has(symbol)) {
@@ -397,10 +485,11 @@ export function analyzeDocDrift(repoRoot: string): ReadonlyArray<DocDriftMismatc
                 docFile: docRel,
                 docLine: i + 1,
                 docSnippet: lineText.trim(),
+                docContext: buildDocContext(lines, i),
                 codeFile: null,
                 codeLine: null,
-                codeSnippet: `Exported symbols: ${[...exportedSymbols.keys()].slice(0, 10).join(", ")}`,
-                message: `Documentation example imports '${symbol}' which is not exported by source code`,
+                codeSnippet: `Import specifier '${specifier}' matched repository package/file. Exported symbols: ${[...exportedSymbols.keys()].slice(0, 12).join(", ")}`,
+                message: `Documentation example imports '${symbol}' from '${specifier}' which is not exported by source code`,
               });
             }
           }

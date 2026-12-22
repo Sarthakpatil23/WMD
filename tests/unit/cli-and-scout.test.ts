@@ -7,7 +7,7 @@ import { runVerifierAgent } from "../../src/agents/verifier.js";
 import { detectGitMetadata, extractGitHubSlug, parseCliArgs, runCli } from "../../src/cli.js";
 import { parseLcovContent } from "../../src/engines/coverage-scanner.js";
 import { SonarQubeClient } from "../../src/engines/sonarqube-client.js";
-import { DriftZeroMemoryService } from "../../src/omega/memory.js";
+import { LarkMemoryService } from "../../src/omega/memory.js";
 import { openStateDatabase } from "../../src/state/db.js";
 import { ShiftEventLogger } from "../../src/state/event-log.js";
 import { computeTaskDedupeKey, StateRepository } from "../../src/state/repository.js";
@@ -177,12 +177,12 @@ describe("CLI argument parser & ScoutAgent multi-pillar discovery", () => {
     });
 
     // Exercise CLI help, status, report render, and doctor cleanly against isolated temp stateDir
-    const prevState = process.env.DRIFTZERO_STATE_DIR;
-    const prevRuns = process.env.DRIFTZERO_RUNS_DIR;
+    const prevState = process.env.LARK_STATE_DIR;
+    const prevRuns = process.env.LARK_RUNS_DIR;
     const stateDir = path.join(root, ".driftzero");
     const runsDir = path.join(root, "runs");
-    process.env.DRIFTZERO_STATE_DIR = stateDir;
-    process.env.DRIFTZERO_RUNS_DIR = runsDir;
+    process.env.LARK_STATE_DIR = stateDir;
+    process.env.LARK_RUNS_DIR = runsDir;
 
     try {
       expect(await runCli(["help"])).toBe(0);
@@ -240,7 +240,7 @@ describe("CLI argument parser & ScoutAgent multi-pillar discovery", () => {
       const beforeCov = parseLcovContent(
         ["SF:src/math.ts", "DA:1,1", "DA:2,0", "DA:3,0", "end_of_record"].join("\n"),
       );
-      const memory = new DriftZeroMemoryService(stateDir);
+      const memory = new LarkMemoryService(stateDir);
       const verdict = await runVerifierAgent({
         task: repo.getTask("dz-c-cov1")!,
         attemptId: attempt.attempt_id,
@@ -291,14 +291,14 @@ describe("CLI argument parser & ScoutAgent multi-pillar discovery", () => {
       expect(fs.existsSync(path.join(runsDir, shift.shift_id, "morning-report.html"))).toBe(true);
     } finally {
       if (prevState === undefined) {
-        delete process.env.DRIFTZERO_STATE_DIR;
+        delete process.env.LARK_STATE_DIR;
       } else {
-        process.env.DRIFTZERO_STATE_DIR = prevState;
+        process.env.LARK_STATE_DIR = prevState;
       }
       if (prevRuns === undefined) {
-        delete process.env.DRIFTZERO_RUNS_DIR;
+        delete process.env.LARK_RUNS_DIR;
       } else {
-        process.env.DRIFTZERO_RUNS_DIR = prevRuns;
+        process.env.LARK_RUNS_DIR = prevRuns;
       }
     }
   });

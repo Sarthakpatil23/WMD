@@ -15,7 +15,7 @@ export interface ModelPricingRate {
 
 /**
  * Paths that trigger an automatic Tier 3 (Red) hard redline —
- * DriftZero NEVER modifies these files autonomously.
+ * Lark NEVER modifies these files autonomously.
  */
 export const SENSITIVE_REDLINE_PATH_PATTERN =
   /(?:^|\/)(?:auth|oauth|jwt|crypto|cipher|secret|token|billing|payment|stripe|migration|migrations|schema|infra|terraform|k8s|docker)(?:\/|\.|$)/i;
@@ -62,6 +62,9 @@ export const SECRET_PATTERNS: ReadonlyArray<NamedPattern> = [
   { name: "google_api_key", regex: /\bAIza[0-9A-Za-z_-]{35}\b/ },
   { name: "google_aq_key", regex: /\bAQ\.[A-Za-z0-9_-]{30,120}\b/ },
   { name: "openai_key", regex: /\bsk-[A-Za-z0-9_-]{20,120}\b/ },
+  { name: "callmebot_apikey", regex: /\bapikey=[A-Za-z0-9_-]{4,64}\b/i },
+  { name: "slack_token", regex: /\bxox[baprs]-[A-Za-z0-9-]{10,160}\b/ },
+  { name: "slack_webhook", regex: /https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]+/ },
   { name: "private_key_header", regex: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
 ];
 
@@ -79,9 +82,11 @@ export const RISK_TIER_THRESHOLDS = {
 
 export const RETRY_POLICY = {
   maxTaskAttempts: 2,
-  maxProviderSwitchesPerAttempt: 2,
+  maxProviderSwitchesPerAttempt: 18,
   circuitBreakerFailureThreshold: 3,
   circuitBreakerCooldownMs: 15 * 60 * 1_000,
+  rateLimitCooldownMs: 90 * 1_000,
+  unavailableCooldownMs: 60 * 1_000,
 } as const;
 
 /**

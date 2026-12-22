@@ -87,6 +87,9 @@ CREATE TABLE IF NOT EXISTS task_attempts (
   verdict_passed        INTEGER,
   failed_stage          TEXT,
   diagnostics_json      TEXT,
+  critic_score          INTEGER,
+  critic_verdict        TEXT,
+  diff_text             TEXT,
   started_at            TEXT NOT NULL,
   ended_at              TEXT,
   UNIQUE(task_id, attempt_number)
@@ -135,9 +138,10 @@ CREATE TABLE IF NOT EXISTS active_locks (
 );
 `;
 
-export type DriftZeroDatabase = Database.Database;
+export type LarkDatabase = Database.Database;
+export type DriftZeroDatabase = LarkDatabase;
 
-export function openStateDatabase(dbPath: string): DriftZeroDatabase {
+export function openStateDatabase(dbPath: string): LarkDatabase {
   if (dbPath !== ":memory:") {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }
@@ -148,10 +152,28 @@ export function openStateDatabase(dbPath: string): DriftZeroDatabase {
   db.pragma("foreign_keys = ON");
   db.pragma("busy_timeout = 5000");
   db.exec(SCHEMA_SQL);
+  ensureTaskAttemptV2Columns(db);
   return db;
 }
 
-export function verifyDatabaseIntegrity(db: DriftZeroDatabase): boolean {
+function ensureTaskAttemptV2Columns(db: LarkDatabase): void {
+  const columns = db
+    .prepare("PRAGMA table_info(task_attempts)")
+    .all() as Array<{ name: string }>;
+  const existing = new Set(columns.map((col) => col.name));
+
+  if (!existing.has("critic_score")) {
+    db.exec("ALTER TABLE task_attempts ADD COLUMN critic_score INTEGER");
+  }
+  if (!existing.has("critic_verdict")) {
+    db.exec("ALTER TABLE task_attempts ADD COLUMN critic_verdict TEXT");
+  }
+  if (!existing.has("diff_text")) {
+    db.exec("ALTER TABLE task_attempts ADD COLUMN diff_text TEXT");
+  }
+}
+
+export function verifyDatabaseIntegrity(db: LarkDatabase): boolean {
   const row = db.pragma("integrity_check", { simple: true });
   return row === "ok";
 }

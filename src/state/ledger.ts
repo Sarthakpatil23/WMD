@@ -3,7 +3,7 @@ import {
   MODEL_PRICING_TABLE,
   type DriftPillar,
 } from "../config/policy.js";
-import type { DriftZeroDatabase } from "./db.js";
+import type { LarkDatabase } from "./db.js";
 
 export interface RecordLlmUsageInput {
   readonly shiftId: string;
@@ -52,6 +52,14 @@ export interface ModelCostSummary {
   readonly fallbacks: number;
 }
 
+export interface AgentLlmTelemetry {
+  readonly agentName: string;
+  readonly calls: number;
+  readonly tokens: number;
+  readonly fallbacks: number;
+  readonly avgLatencyMs: number;
+}
+
 export interface ShiftCostBreakdown {
   readonly budgetCapUsd: number;
   readonly actualOutOfPocketUsd: number;
@@ -82,10 +90,10 @@ export function estimateModelCostUsd(
 }
 
 export class TokenBudgetLedger {
-  private readonly db: DriftZeroDatabase;
+  private readonly db: LarkDatabase;
   private readonly now: () => string;
 
-  constructor(db: DriftZeroDatabase, options: { now?: () => string } = {}) {
+  constructor(db: LarkDatabase, options: { now?: () => string } = {}) {
     this.db = db;
     this.now = options.now ?? (() => new Date().toISOString());
   }
@@ -330,5 +338,34 @@ export class TokenBudgetLedger {
       byPillar,
       byModel,
     };
+  }
+
+  getAgentTelemetry(shiftId: string): ReadonlyArray<AgentLlmTelemetry> {
+    const rows = this.db
+      .prepare(
+        `SELECT agent_name,
+                COUNT(*) AS call_count,
+                COALESCE(SUM(input_tokens + output_tokens), 0) AS token_sum,
+                COALESCE(SUM(is_fallback), 0) AS fallback_count,
+                COALESCE(AVG(latency_ms), 0) AS avg_latency
+         FROM llm_ledger
+         WHERE shift_id = ?
+         GROUP BY agent_name`,
+      )
+      .all(shiftId) as Array<{
+      agent_name: string;
+      call_count: number;
+      token_sum: number;
+      fallback_count: number;
+      avg_latency: number;
+    }>;
+
+    return rows.map((row) => ({
+      agentName: row.agent_name,
+      calls: row.call_count,
+      tokens: row.token_sum,
+      fallbacks: row.fallback_count,
+      avgLatencyMs: Math.round(row.avg_latency),
+    }));
   }
 }

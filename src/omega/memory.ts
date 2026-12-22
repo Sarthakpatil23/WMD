@@ -27,7 +27,7 @@ export interface RecalledLesson {
  * Only records explicitly marked verified (promoted after the 4-stage Verification Gate
  * OR deterministic failure diagnostics from Verifier) are recalled into headless Tirion prompts.
  */
-export class DriftZeroMemoryService {
+export class LarkMemoryService {
   private readonly store: FileMemoryStore;
   private readonly filePath: string;
 

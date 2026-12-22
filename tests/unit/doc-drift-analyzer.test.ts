@@ -94,4 +94,47 @@ describe("Deterministic Code-to-Docs Drift Analyzer", () => {
 
     expect(analyzeDocDrift(root)).toHaveLength(0);
   });
+
+  it("ignores tutorial pseudo-file relative imports like ./IsLongerThan while catching stale package-name imports", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "driftzero-tutorial-"));
+    tempDirs.push(root);
+
+    fs.mkdirSync(path.join(root, "src"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "package.json"),
+      JSON.stringify({ name: "class-validator", scripts: { test: "jest" } }, null, 2),
+    );
+    fs.writeFileSync(
+      path.join(root, "src/index.ts"),
+      [
+        "export interface ValidationOptions { message?: string; }",
+        "export function registerDecorator() { return true; }",
+      ].join("\n"),
+    );
+    fs.writeFileSync(
+      path.join(root, "README.md"),
+      [
+        "# Custom validation decorators",
+        "```ts",
+        "import { IsLongerThan } from './IsLongerThan';",
+        "import { ValidationOptions, registerDecorator } from 'class-validator';",
+        "export class User { name!: string; }",
+        "```",
+      ].join("\n"),
+    );
+
+    const mismatches = analyzeDocDrift(root);
+    expect(mismatches).toHaveLength(0);
+
+    // Now add an actually stale symbol imported from the package itself
+    fs.appendFileSync(
+      path.join(root, "README.md"),
+      "\n```ts\nimport { RemovedValidator } from 'class-validator';\n```\n",
+    );
+    const updated = analyzeDocDrift(root);
+    expect(updated).toHaveLength(1);
+    expect(updated[0]?.kind).toBe("STALE_EXPORT_REFERENCE");
+    expect(updated[0]?.symbol).toBe("RemovedValidator");
+    expect(updated[0]?.docContext).toContain("RemovedValidator");
+  });
 });

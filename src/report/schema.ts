@@ -13,6 +13,26 @@ export const ModelCostSummarySchema = z.object({
   fallbacks: z.number().int().nonnegative(),
 });
 
+export const AgentCrewStatSchema = z.object({
+  agentName: z.string(),
+  role: z.string(),
+  runs: z.number().int().nonnegative(),
+  passes: z.number().int().nonnegative(),
+  vetoesOrFailures: z.number().int().nonnegative(),
+  fallbacks: z.number().int().nonnegative(),
+  tokens: z.number().int().nonnegative(),
+  avgLatencyMs: z.number().nonnegative(),
+});
+
+export const ShiftTelemetrySchema = z.object({
+  falsePositivesDropped: z.number().int().nonnegative(),
+  criticApprovals: z.number().int().nonnegative(),
+  criticVetoes: z.number().int().nonnegative(),
+  averageCriticScore: z.number().nullable(),
+  memoryPromotions: z.number().int().nonnegative(),
+  crewStats: z.array(AgentCrewStatSchema),
+});
+
 export const MorningReportSchema = z.object({
   schemaVersion: z.literal("1.0"),
   generatedAt: z.string().min(1),
@@ -37,6 +57,7 @@ export const MorningReportSchema = z.object({
     skippedBlocked: z.number().int().nonnegative(),
     pendingRemaining: z.number().int().nonnegative(),
   }),
+  telemetry: ShiftTelemetrySchema.optional(),
   baselineMetrics: z.record(z.string(), z.unknown()).nullable(),
   finalMetrics: z.record(z.string(), z.unknown()).nullable(),
   economics: z.object({

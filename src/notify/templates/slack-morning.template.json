@@ -1,0 +1,55 @@
+{
+  "description": "Lark minimal Slack Morning Briefing Block Kit template. Placeholders are hydrated by src/notify/slack.ts.",
+  "text": "{{FALLBACK_TEXT}}",
+  "blocks": [
+    {
+      "type": "context",
+      "elements": [
+        {
+          "type": "mrkdwn",
+          "text": "*Lark*  ·  {{REPO_SLUG}}  ·  {{DURATION}}"
+        }
+      ]
+    },
+    {
+      "type": "header",
+      "text": {
+        "type": "plain_text",
+        "text": "{{HEADLINE}}",
+        "emoji": false
+      }
+    },
+    {
+      "type": "section",
+      "text": {
+        "type": "mrkdwn",
+        "text": "{{SUMMARY_BODY}}"
+      }
+    },
+    {
+      "type": "actions",
+      "__if": "REPORT_URL",
+      "elements": [
+        {
+          "type": "button",
+          "style": "primary",
+          "text": {
+            "type": "plain_text",
+            "text": "Open Morning Briefing ↗",
+            "emoji": false
+          },
+          "url": "{{REPORT_URL}}"
+        }
+      ]
+    },
+    {
+      "type": "context",
+      "elements": [
+        {
+          "type": "mrkdwn",
+          "text": "{{FOOTER_META}}"
+        }
+      ]
+    }
+  ]
+}

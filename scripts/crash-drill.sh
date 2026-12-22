@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# DriftZero Pull-the-Plug (SIGKILL) Crash Recovery Drill
+# Lark Pull-the-Plug (SIGKILL) Crash Recovery Drill
 # Starts a live shift, waits for an active task, kills the runner with kill -9,
 # verifies target main is clean, then resumes and confirms CRASH_RECOVERED + 0 duplicate PRs.
 #

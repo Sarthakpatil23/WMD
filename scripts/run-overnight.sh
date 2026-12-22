@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# DriftZero 6+ Hour Unattended Overnight Runner
+# Lark 6+ Hour Unattended Overnight Runner
 # Wraps the Omega + Tirion shift inside systemd-inhibit so Linux never auto-suspends mid-shift.
 #
 # Usage:
@@ -17,14 +17,14 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 cd "${PROJECT_ROOT}"
 
-echo "=== DriftZero Pre-Flight Doctor ==="
+echo "=== Lark Pre-Flight Doctor ==="
 npx tsx src/cli.ts doctor
 
 echo "=== Launching 6+ Hour Overnight Shift (duration=${DURATION_MIN}m, budget=\$${BUDGET_USD}) ==="
 if command -v systemd-inhibit >/dev/null 2>&1; then
   exec systemd-inhibit \
     --what=sleep:idle \
-    --who="DriftZero" \
+    --who="Lark" \
     --why="WeMakeDevs Night Shift 2026 — 6+ hour autonomous repo maintenance shift" \
     npx tsx src/cli.ts shift start \
       --target "${TARGET_REPO}" \

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import os from "node:os";
 import type { DriftPillar, RiskTier } from "../config/policy.js";
-import type { DriftZeroDatabase } from "./db.js";
+import type { LarkDatabase } from "./db.js";
 
 export type ShiftStatus =
   | "RUNNING"
@@ -105,6 +105,9 @@ export interface TaskAttemptRow {
   readonly verdict_passed: number | null;
   readonly failed_stage: string | null;
   readonly diagnostics_json: string | null;
+  readonly critic_score: number | null;
+  readonly critic_verdict: string | null;
+  readonly diff_text: string | null;
   readonly started_at: string;
   readonly ended_at: string | null;
 }
@@ -179,6 +182,9 @@ export interface CompleteAttemptInput {
   readonly verdictPassed: boolean;
   readonly failedStage?: string | null;
   readonly diagnostics?: ReadonlyArray<string>;
+  readonly criticScore?: number | null;
+  readonly criticVerdict?: string | null;
+  readonly diffText?: string | null;
 }
 
 export interface LockAcquisitionResult {
@@ -223,12 +229,12 @@ export function computeTaskDedupeKey(
 }
 
 export class StateRepository {
-  private readonly db: DriftZeroDatabase;
+  private readonly db: LarkDatabase;
   private readonly now: () => string;
   private readonly isPidAlive: (pid: number) => boolean;
 
   constructor(
-    db: DriftZeroDatabase,
+    db: LarkDatabase,
     options: { now?: () => string; isPidAlive?: (pid: number) => boolean } = {},
   ) {
     this.db = db;
@@ -282,6 +288,43 @@ export class StateRepository {
     return this.db
       .prepare("SELECT * FROM shifts WHERE status = 'RUNNING' ORDER BY started_at DESC LIMIT 1")
       .get() as ShiftRow | undefined;
+  }
+
+  getLatestShift(): ShiftRow | undefined {
+    return (
+      this.getLatestRunningShift() ??
+      (this.db
+        .prepare("SELECT * FROM shifts ORDER BY started_at DESC LIMIT 1")
+        .get() as ShiftRow | undefined)
+    );
+  }
+
+  getUnassessedPendingTasks(shiftId: string): ReadonlyArray<TaskRow> {
+    return this.db
+      .prepare(
+        `SELECT * FROM tasks
+         WHERE shift_id = ? AND status = 'PENDING' AND risk_tier IS NULL
+         ORDER BY priority_score DESC, created_at ASC`,
+      )
+      .all(shiftId) as TaskRow[];
+  }
+
+  listPendingTasks(shiftId: string): ReadonlyArray<TaskRow> {
+    return this.db
+      .prepare(
+        `SELECT * FROM tasks
+         WHERE shift_id = ? AND status = 'PENDING'
+         ORDER BY
+           CASE risk_tier
+             WHEN 'TIER_1_GREEN' THEN 1
+             WHEN 'TIER_2_YELLOW' THEN 2
+             WHEN 'TIER_3_RED' THEN 3
+             ELSE 4
+           END ASC,
+           priority_score DESC,
+           created_at ASC`,
+      )
+      .all(shiftId) as TaskRow[];
   }
 
   updateShiftStatus(
@@ -378,16 +421,47 @@ export class StateRepository {
       .get(taskId) as TaskRow | undefined;
   }
 
-  claimNextPendingTask(shiftId: string): TaskRow | undefined {
+  claimNextPendingTask(
+    shiftId: string,
+    options?: {
+      readonly pillar?: DriftPillar;
+      readonly taskId?: string;
+      readonly excludedTaskIds?: ReadonlySet<string>;
+    },
+  ): TaskRow | undefined {
     const claimTx = this.db.transaction((): TaskRow | undefined => {
-      const next = this.db
+      const whereParts = ["shift_id = ?", "status = 'PENDING'"];
+      const params: Array<string> = [shiftId];
+
+      if (options?.pillar) {
+        whereParts.push("pillar = ?");
+        params.push(options.pillar);
+      }
+      if (options?.taskId) {
+        whereParts.push("task_id = ?");
+        params.push(options.taskId);
+      }
+
+      const candidates = this.db
         .prepare(
           `SELECT * FROM tasks
-           WHERE shift_id = ? AND status = 'PENDING'
-           ORDER BY priority_score DESC, created_at ASC
-           LIMIT 1`,
+           WHERE ${whereParts.join(" AND ")}
+           ORDER BY
+             CASE risk_tier
+               WHEN 'TIER_1_GREEN' THEN 1
+               WHEN 'TIER_2_YELLOW' THEN 2
+               WHEN 'TIER_3_RED' THEN 3
+               ELSE 4
+             END ASC,
+             priority_score DESC,
+             created_at ASC`,
         )
-        .get(shiftId) as TaskRow | undefined;
+        .all(...params) as TaskRow[];
+
+      const excluded = options?.excludedTaskIds;
+      const next = excluded && excluded.size > 0
+        ? candidates.find((row) => !excluded.has(row.task_id))
+        : candidates[0];
 
       if (!next) {
         return undefined;
@@ -537,6 +611,9 @@ export class StateRepository {
           verdict_passed = ?,
           failed_stage = ?,
           diagnostics_json = ?,
+          critic_score = ?,
+          critic_verdict = ?,
+          diff_text = ?,
           ended_at = ?
          WHERE attempt_id = ?`,
       )
@@ -552,6 +629,9 @@ export class StateRepository {
         Number(input.verdictPassed),
         input.failedStage ?? null,
         input.diagnostics ? JSON.stringify(input.diagnostics) : null,
+        input.criticScore ?? null,
+        input.criticVerdict ?? null,
+        input.diffText ? input.diffText.slice(0, 24_000) : null,
         timestamp,
         input.attemptId,
       );

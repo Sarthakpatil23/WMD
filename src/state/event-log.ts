@@ -1,18 +1,33 @@
 import fs from "node:fs";
 import path from "node:path";
 import { redactSecrets } from "../config/policy.js";
-import type { DriftZeroDatabase } from "./db.js";
+import type { LarkDatabase } from "./db.js";
 
 export type ShiftEventType =
   | "SHIFT_STARTED"
   | "SCOUT_COMPLETED"
+  | "ASSESS_COMPLETED"
+  | "FALSE_POSITIVE_DROPPED"
+  | "SCOUT_CRITIC_FALLBACK"
   | "HANDOFF"
+  | "CRITIC_APPROVED"
+  | "CRITIC_VETOED"
+  | "MEMORY_PROMOTED"
+  | "SONAR_PROVISIONED"
+  | "SONAR_REFRESHED"
   | "PR_OPENED"
   | "ESCALATED_RED"
   | "TASK_SKIPPED"
   | "PROVIDER_FALLBACK"
   | "CRASH_RECOVERED"
+  | "OMEGA_CHECKPOINT"
   | "BUDGET_CAP_REACHED"
+  | "WHATSAPP_NOTIFIED"
+  | "WHATSAPP_NOTIFY_FAILED"
+  | "SLACK_NOTIFIED"
+  | "SLACK_NOTIFY_FAILED"
+  | "REPORT_DEPLOYED"
+  | "REPORT_DEPLOY_FAILED"
   | "SHIFT_ENDED";
 
 export interface ShiftEventRecord {
@@ -97,12 +112,12 @@ export function repairTruncatedJsonl(filePath: string): JsonlRepairResult {
 }
 
 export class ShiftEventLogger {
-  private readonly db: DriftZeroDatabase;
+  private readonly db: LarkDatabase;
   private readonly runsRootDir: string;
   private readonly now: () => string;
 
   constructor(
-    db: DriftZeroDatabase,
+    db: LarkDatabase,
     runsRootDir: string,
     options: { now?: () => string } = {},
   ) {

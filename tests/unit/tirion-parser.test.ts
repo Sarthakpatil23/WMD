@@ -79,6 +79,32 @@ describe("Tirion Parser & Prompt Builder", () => {
     expect(parsed.outputTokens).toBe(850);
     expect(parsed.estimatedCostUsd).toBe(0.0012);
     expect(parsed.lastMessage).toContain("Fixed SonarQube rule S3776");
+
+    // Verify Tirion v0.5 nested usage.turn + estimated_usd_micros format
+    const v05Path = path.join(dir, "tirion-v05-result.json");
+    fs.writeFileSync(
+      v05Path,
+      JSON.stringify({
+        session_id: "sess_v05",
+        usage: {
+          turn: {
+            input_tokens: 247_110,
+            output_tokens: 16_218,
+            estimated_usd_micros: 16_513,
+          },
+        },
+      }),
+    );
+    const parsedV05 = parseTirionExecution({
+      exitCode: 0,
+      stdout: "",
+      stderr: "",
+      resultFilePath: v05Path,
+    });
+    expect(parsedV05.sessionId).toBe("sess_v05");
+    expect(parsedV05.inputTokens).toBe(247_110);
+    expect(parsedV05.outputTokens).toBe(16_218);
+    expect(parsedV05.estimatedCostUsd).toBeCloseTo(0.016513, 6);
   });
 
   it("builds a constrained 5-section prompt including memory lessons and Attempt 2 failure diagnostics", () => {
@@ -97,7 +123,7 @@ describe("Tirion Parser & Prompt Builder", () => {
       priorFailureDiagnostics: ["Line 18 had tautological expect(true).toBe(true)"],
     });
 
-    expect(prompt).toContain("# DriftZero Headless Task: dz-c-0005");
+    expect(prompt).toContain("# Lark Headless Task: dz-c-0005");
     expect(prompt).toContain("ALLOWED FILES / GLOBS");
     expect(prompt).toContain("Do NOT add `NOSONAR`");
     expect(prompt).toContain("Use Vitest ESM .js import extensions");

@@ -1,14 +1,14 @@
 {
-  "name": "driftzero",
+  "name": "lark",
   "version": "0.1.0",
-  "description": "DriftZero — Trust-First Autonomous Repo Maintainer built with Tirion & Future AGI Omega",
+  "description": "Lark — Trust-First Autonomous Repo Maintainer built with Tirion & Future AGI Omega",
   "type": "module",
   "license": "MIT",
   "engines": {
     "node": ">=22.18.0"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node -e \"const fs=require('fs');fs.mkdirSync('dist/report/templates',{recursive:true});fs.copyFileSync('src/report/templates/morning-report.template.html','dist/report/templates/morning-report.template.html');fs.mkdirSync('dist/notify/templates',{recursive:true});fs.copyFileSync('src/notify/templates/slack-morning.template.json','dist/notify/templates/slack-morning.template.json')\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -9,7 +9,8 @@ dist/
 build/
 coverage/
 
-# Local DriftZero runtime state & temporary worktrees
+# Local Lark runtime state & temporary worktrees
+.lark/
 .driftzero/
 .scannerwork/
 worktrees/

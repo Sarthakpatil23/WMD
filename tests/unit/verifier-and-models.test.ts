@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { runVerifierAgent } from "../../src/agents/verifier.js";
 import { runCli } from "../../src/cli.js";
 import { loadEnv } from "../../src/config/env.js";
-import { DriftZeroMemoryService } from "../../src/omega/memory.js";
+import { LarkMemoryService } from "../../src/omega/memory.js";
 import { createOmegaModelBundle } from "../../src/omega/models.js";
 import { openStateDatabase } from "../../src/state/db.js";
 import { computeTaskDedupeKey, StateRepository } from "../../src/state/repository.js";
@@ -76,7 +76,7 @@ describe("VerifierAgent edge gates, Omega BYOK models & CLI doctor/resume paths"
 
     try {
       const repo = new StateRepository(db);
-      const memory = new DriftZeroMemoryService(stateDir);
+      const memory = new LarkMemoryService(stateDir);
       const shift = repo.createShift({
         repoPath: root,
         repoRemoteUrl: "https://github.com/Sarthakpatil23/demo.git",
@@ -233,24 +233,24 @@ describe("VerifierAgent edge gates, Omega BYOK models & CLI doctor/resume paths"
 
   it("runs CLI doctor and shift resume cleanly when no running shift exists", async () => {
     const root = mkTemp();
-    const prevState = process.env.DRIFTZERO_STATE_DIR;
-    const prevRuns = process.env.DRIFTZERO_RUNS_DIR;
-    process.env.DRIFTZERO_STATE_DIR = path.join(root, ".driftzero");
-    process.env.DRIFTZERO_RUNS_DIR = path.join(root, "runs");
+    const prevState = process.env.LARK_STATE_DIR;
+    const prevRuns = process.env.LARK_RUNS_DIR;
+    process.env.LARK_STATE_DIR = path.join(root, ".driftzero");
+    process.env.LARK_RUNS_DIR = path.join(root, "runs");
     try {
       const doctorExit = await runCli(["doctor"]);
       expect([0, 1]).toContain(doctorExit);
       expect(await runCli(["shift", "resume"])).toBe(1);
     } finally {
       if (prevState === undefined) {
-        delete process.env.DRIFTZERO_STATE_DIR;
+        delete process.env.LARK_STATE_DIR;
       } else {
-        process.env.DRIFTZERO_STATE_DIR = prevState;
+        process.env.LARK_STATE_DIR = prevState;
       }
       if (prevRuns === undefined) {
-        delete process.env.DRIFTZERO_RUNS_DIR;
+        delete process.env.LARK_RUNS_DIR;
       } else {
-        process.env.DRIFTZERO_RUNS_DIR = prevRuns;
+        process.env.LARK_RUNS_DIR = prevRuns;
       }
     }
   });

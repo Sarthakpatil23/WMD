@@ -16,5 +16,5 @@
     "noUncheckedIndexedAccess": true
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["node_modules", "dist", "coverage", "worktrees", ".driftzero"]
+  "exclude": ["node_modules", "dist", "coverage", "worktrees", ".lark", ".driftzero"]
 }

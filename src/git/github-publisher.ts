@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import type { SonarVerificationStatus } from "../agents/verifier.js";
 import type { DriftPillar, RiskTier } from "../config/policy.js";
 
 const execFileAsync = promisify(execFile);
@@ -32,11 +33,17 @@ export interface PrBodyInput {
   readonly riskTier: RiskTier;
   readonly riskScore: number;
   readonly summary: string;
+  readonly why?: string;
+  readonly whatChanged?: ReadonlyArray<string>;
   readonly targetFiles: ReadonlyArray<string>;
   readonly sonarRule?: string | null;
   readonly testSummary: string;
   readonly coverageDeltaPct?: number | null;
   readonly sonarVerified: boolean;
+  readonly sonarVerificationStatus?: SonarVerificationStatus;
+  readonly criticScore?: number | null;
+  readonly criticVerdict?: string | null;
+  readonly criticReviewerModel?: string | null;
   readonly reviewerChecklist: ReadonlyArray<string>;
 }
 
@@ -63,6 +70,23 @@ export interface PublishPrResult {
 
 const PROTECTED_BRANCHES = new Set(["main", "master", "develop", "production"]);
 
+function formatPillarProofLabel(input: PrBodyInput): string {
+  const status = input.sonarVerificationStatus;
+  if (status === "VERIFIED_BY_SCANNER" || (!status && input.sonarVerified)) {
+    return "VERIFIED (SonarQube Scanner)";
+  }
+  if (status === "COVERAGE_DELTA_PROVEN") {
+    return "PASS (Coverage Gate + Anti-Vacuous AST Audit)";
+  }
+  if (status === "DRIFT_ELIMINATED") {
+    return "PASS (Code-to-Docs Drift Eliminated + Relative Links Valid)";
+  }
+  if (status === "VERIFIED_BY_LOCAL_STATIC") {
+    return "PASS (Local Static Check & Full Regression Suite)";
+  }
+  return "LOCAL CHECK PASSED";
+}
+
 export function formatPrBody(input: PrBodyInput): string {
   const tierLabel =
     input.riskTier === "TIER_1_GREEN"
@@ -70,7 +94,7 @@ export function formatPrBody(input: PrBodyInput): string {
       : "Tier 2 — Medium Risk (Draft PR — Needs Eyes)";
 
   const lines: string[] = [
-    `## DriftZero Autonomous Maintenance PR (\`${input.taskId}\`)`,
+    `## Lark Autonomous Maintenance PR (\`${input.taskId}\`)`,
     "",
     `- **Pillar:** \`${input.pillar}\``,
     `- **Risk Classification:** ${tierLabel} (Blast-Radius Score: **${input.riskScore}/100**)`,
@@ -81,21 +105,36 @@ export function formatPrBody(input: PrBodyInput): string {
     lines.push(`- **SonarQube Rule:** \`${input.sonarRule}\``);
   }
 
+  if (input.why || (input.whatChanged && input.whatChanged.length > 0)) {
+    lines.push("", "### Why", (input.why ?? input.summary).trim());
+    if (input.whatChanged && input.whatChanged.length > 0) {
+      lines.push("", "### What Changed");
+      for (const bullet of input.whatChanged) {
+        lines.push(`- ${bullet.trim()}`);
+      }
+    }
+  } else {
+    lines.push("", "### Summary of Verified Change", input.summary.trim());
+  }
+
   lines.push(
     "",
-    "### Summary of Verified Change",
-    input.summary.trim(),
-    "",
-    "### Closed 4-Stage Verification Proof",
+    "### Closed 5-Stage Verification Proof",
     "| Gate | Status |",
     "| :--- | :--- |",
     `| Automated Tests | PASS (${input.testSummary}) |`,
-    `| SonarQube Check | ${input.sonarVerified ? "VERIFIED" : "LOCAL CHECK PASSED"} |`,
+    `| Pillar / Static Proof | ${formatPillarProofLabel(input)} |`,
     `| Diff Hygiene & Anti-Tampering | PASS (zero suppressions, zero secrets, within diff cap) |`,
   );
 
   if (input.coverageDeltaPct !== null && input.coverageDeltaPct !== undefined) {
     lines.push(`| Line Coverage Delta | +${input.coverageDeltaPct.toFixed(2)}% (Anti-Vacuous AST Audit PASS) |`);
+  }
+
+  if (typeof input.criticScore === "number") {
+    const reviewerSuffix = input.criticReviewerModel ? ` by \`${input.criticReviewerModel}\`` : "";
+    const verdictNote = input.criticVerdict ? ` — ${input.criticVerdict}` : "";
+    lines.push(`| Cross-Model Adversarial Critic | PASS (**${input.criticScore}/10**${reviewerSuffix}${verdictNote}) |`);
   }
 
   if (input.reviewerChecklist.length > 0) {
@@ -108,7 +147,7 @@ export function formatPrBody(input: PrBodyInput): string {
   lines.push(
     "",
     "---",
-    "_Opened autonomously by **DriftZero** (Tirion + Future AGI Omega). DriftZero never auto-merges PRs._",
+    "_Opened autonomously by **Lark** (Tirion + Future AGI Omega). Lark never auto-merges PRs._",
   );
 
   return lines.join("\n");
@@ -179,8 +218,11 @@ export class GitHubPublisher {
     branchName: string,
     maxAttempts = 3,
   ): Promise<void> {
-    if (PROTECTED_BRANCHES.has(branchName) || !branchName.startsWith("driftzero/")) {
-      throw new Error(`Refusing to push non-DriftZero or protected branch '${branchName}'`);
+    if (
+      PROTECTED_BRANCHES.has(branchName) ||
+      (!branchName.startsWith("lark/") && !branchName.startsWith("driftzero/"))
+    ) {
+      throw new Error(`Refusing to push non-Lark or protected branch '${branchName}'`);
     }
 
     let lastError: unknown;

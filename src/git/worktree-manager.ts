@@ -30,7 +30,7 @@ const PROTECTED_BRANCHES = new Set(["main", "master", "develop", "production"]);
 
 export function buildTaskBranchName(pillar: DriftPillar, taskId: string): string {
   const safeId = taskId.replace(/[^a-zA-Z0-9._-]/g, "-");
-  return `driftzero/${pillar}/${safeId}`;
+  return `lark/${pillar}/${safeId}`;
 }
 
 async function runGit(cwd: string, args: ReadonlyArray<string>, timeoutMs = 60_000): Promise<string> {
@@ -51,28 +51,61 @@ async function branchExistsLocally(repoRoot: string, branchName: string): Promis
   }
 }
 
-function linkNodeModulesIfAvailable(repoRoot: string, worktreePath: string): void {
-  const sourceModules = path.join(repoRoot, "node_modules");
-  const targetModules = path.join(worktreePath, "node_modules");
-  if (!fs.existsSync(sourceModules) || fs.existsSync(targetModules)) {
-    return;
+const SUBPACKAGE_DIRS = ["client", "server", "frontend", "backend", "web", "api", "app"] as const;
+
+function getCandidateNodeModulesRelativePaths(repoRoot: string): ReadonlyArray<string> {
+  const candidates: string[] = ["node_modules"];
+  for (const sub of SUBPACKAGE_DIRS) {
+    if (fs.existsSync(path.join(repoRoot, sub, "package.json"))) {
+      candidates.push(path.join(sub, "node_modules"));
+    }
   }
-  try {
-    fs.symlinkSync(sourceModules, targetModules, "dir");
-  } catch {
-    // Non-fatal: worktree can still run if node_modules is resolved upward or not needed
+  return candidates;
+}
+
+function isNodeModulesPath(filePath: string): boolean {
+  const normalized = filePath.replaceAll("\\", "/");
+  return (
+    normalized === "node_modules" ||
+    normalized.startsWith("node_modules/") ||
+    normalized.endsWith("/node_modules") ||
+    normalized.includes("/node_modules/")
+  );
+}
+
+function linkNodeModulesIfAvailable(repoRoot: string, worktreePath: string): void {
+  for (const relPath of getCandidateNodeModulesRelativePaths(repoRoot)) {
+    const sourceModules = path.join(repoRoot, relPath);
+    const targetModules = path.join(worktreePath, relPath);
+    if (!fs.existsSync(sourceModules) || fs.existsSync(targetModules)) {
+      continue;
+    }
+    const parentDir = path.dirname(targetModules);
+    if (!fs.existsSync(parentDir)) {
+      continue;
+    }
+    try {
+      fs.symlinkSync(sourceModules, targetModules, "dir");
+    } catch {
+      // Non-fatal: worktree can still run if node_modules is resolved upward or not needed
+    }
   }
 }
 
-function unlinkNodeModulesSymlink(worktreePath: string): void {
-  const targetModules = path.join(worktreePath, "node_modules");
-  try {
-    const stat = fs.lstatSync(targetModules);
-    if (stat.isSymbolicLink()) {
-      fs.unlinkSync(targetModules);
+function unlinkNodeModulesSymlinks(worktreePath: string): void {
+  const targets = [
+    path.join(worktreePath, "node_modules"),
+    ...SUBPACKAGE_DIRS.map((sub) => path.join(worktreePath, sub, "node_modules")),
+  ];
+  for (const targetModules of targets) {
+    try {
+      const stat = fs.lstatSync(targetModules);
+      if (stat.isSymbolicLink()) {
+        fs.unlinkSync(targetModules);
+      }
+    } catch {
+      // Not present or not a symlink
     }
-  } catch {
-    // Not present or not a symlink
   }
 }
 
@@ -123,7 +156,7 @@ export async function resetTaskWorktree(
   worktreePath: string,
   baseBranch: string,
 ): Promise<void> {
-  unlinkNodeModulesSymlink(worktreePath);
+  unlinkNodeModulesSymlinks(worktreePath);
   await runGit(worktreePath, ["reset", "--hard", baseBranch]);
   await runGit(worktreePath, ["clean", "-fd"]);
   linkNodeModulesIfAvailable(repoRoot, worktreePath);
@@ -143,7 +176,7 @@ export async function getWorktreeDiff(worktreePath: string): Promise<WorktreeDif
   const untrackedFiles = untrackedRaw
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => line.length > 0 && line !== "node_modules" && !line.startsWith("node_modules/"));
+    .filter((line) => line.length > 0 && !isNodeModulesPath(line));
 
   if (untrackedFiles.length > 0) {
     await runGit(worktreePath, ["add", "-N", "--", ...untrackedFiles]);
@@ -153,13 +186,13 @@ export async function getWorktreeDiff(worktreePath: string): Promise<WorktreeDif
   const changedFiles = changedRaw
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => line.length > 0 && line !== "node_modules");
+    .filter((line) => line.length > 0 && !isNodeModulesPath(line));
 
   if (changedFiles.length === 0) {
     return { unifiedDiff: "", changedFiles: [], insertions: 0, deletions: 0 };
   }
 
-  const unifiedDiff = await runGit(worktreePath, ["diff", "--unified=0", "HEAD", "--", ...changedFiles]);
+  const unifiedDiff = await runGit(worktreePath, ["diff", "--unified=5", "HEAD", "--", ...changedFiles]);
 
   let insertions = 0;
   let deletions = 0;
@@ -183,20 +216,22 @@ export async function commitWorktreeChanges(
     throw new Error(`Refusing to commit directly on protected branch '${currentBranch}'`);
   }
 
-  const hadNodeModulesLink = (() => {
-    try {
-      return fs.lstatSync(path.join(worktreePath, "node_modules")).isSymbolicLink();
-    } catch {
-      return false;
-    }
-  })();
-
-  if (hadNodeModulesLink) {
-    unlinkNodeModulesSymlink(worktreePath);
-  }
+  unlinkNodeModulesSymlinks(worktreePath);
 
   await runGit(worktreePath, ["add", "-A"]);
-  await runGit(worktreePath, ["commit", "--no-verify", "-m", commitMessage]);
+
+  const hasGitName = await runGit(worktreePath, ["config", "user.name"]).then(() => true, () => false);
+  const hasGitEmail = await runGit(worktreePath, ["config", "user.email"]).then(() => true, () => false);
+  const identityArgs: string[] = [];
+  if (!hasGitName) {
+    identityArgs.push("-c", "user.name=Lark Bot");
+  }
+  if (!hasGitEmail) {
+    // Use RFC 2606 .invalid domain so GitHub never attributes fallback commits to an unrelated @lark user
+    identityArgs.push("-c", "user.email=lark-bot@localhost.invalid");
+  }
+
+  await runGit(worktreePath, [...identityArgs, "commit", "--no-verify", "-m", commitMessage]);
   return runGit(worktreePath, ["rev-parse", "HEAD"]);
 }
 
@@ -206,7 +241,7 @@ export async function removeTaskWorktree(options: {
   readonly branchName?: string | null;
   readonly deleteLocalBranch?: boolean;
 }): Promise<void> {
-  unlinkNodeModulesSymlink(options.worktreePath);
+  unlinkNodeModulesSymlinks(options.worktreePath);
   try {
     await runGit(options.repoRoot, ["worktree", "remove", "--force", options.worktreePath]);
   } catch {

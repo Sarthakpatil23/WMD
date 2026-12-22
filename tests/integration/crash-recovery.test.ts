@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadEnv } from "../../src/config/env.js";
 import { GitHubPublisher } from "../../src/git/github-publisher.js";
 import { createTaskWorktree } from "../../src/git/worktree-manager.js";
-import { startDriftZeroHarness } from "../../src/omega/harness.js";
-import { DriftZeroMemoryService } from "../../src/omega/memory.js";
+import { startLarkHarness } from "../../src/omega/harness.js";
+import { LarkMemoryService } from "../../src/omega/memory.js";
 import { createOmegaModelBundle } from "../../src/omega/models.js";
 import { runShiftPipeline } from "../../src/omega/pipeline.js";
 import { recoverShiftOnStartup } from "../../src/omega/recovery.js";
@@ -233,13 +233,13 @@ describe("Phase 4 — Omega Harness, Memory & Pull-the-Plug Crash Recovery", () 
   it("runs the full 6-agent Omega pipeline: publishes verified Green PR, escalates Red hotspot untouched, and skips tampering attempt", async () => {
     const { repoRoot, stateDir, runsDir } = createTempSandbox();
     const db = openStateDatabase(path.join(stateDir, "state.sqlite"));
-    const harness = await startDriftZeroHarness(stateDir, "sample-target");
+    const harness = await startLarkHarness(stateDir, "sample-target");
 
     try {
       const repo = new StateRepository(db);
       const ledger = new TokenBudgetLedger(db);
       const eventLogger = new ShiftEventLogger(db, runsDir);
-      const memory = new DriftZeroMemoryService(stateDir);
+      const memory = new LarkMemoryService(stateDir);
 
       // Verify trust-gated memory rejects unverified claims and recalls verified ones
       const rejectedId = await memory.recordLesson({
@@ -258,7 +258,7 @@ describe("Phase 4 — Omega Harness, Memory & Pull-the-Plug Crash Recovery", () 
         source: { GEMINI_API_KEY: "AQ.fake", INFERWAY_API_KEY: "inferway_live_fake" },
       });
       const bundle = createOmegaModelBundle(env);
-      expect(bundle.configuredRoutes).toHaveLength(3);
+      expect(bundle.configuredRoutes).toHaveLength(4);
 
       const shift = repo.createShift({
         repoPath: repoRoot,

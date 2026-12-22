@@ -34,7 +34,7 @@ export interface RiskScoreResult {
 }
 
 const SOURCE_FILE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
-const IGNORED_SCAN_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage", ".driftzero"]);
+const IGNORED_SCAN_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage", ".lark", ".driftzero"]);
 
 function computePillarBasePoints(pillar: DriftPillar, sonarType?: SonarIssueType | null): RiskFactor {
   if (pillar === "docs") {
