@@ -216,9 +216,11 @@ describe("Morning Standup Dashboard HTML Renderer & Schema", () => {
     const html = renderMorningStandupHtml(report);
 
     expect(html).toContain("<!DOCTYPE html>");
-    expect(html).toContain("<title>Lark — Morning Standup (11111111)</title>");
+    expect(html).toContain("<title>Lark · Morning Report (11111111)</title>");
     expect(html).toContain("6h 20m");
-    expect(html).toContain("Ready PRs: 1, Draft PRs: 1, Escalated: 1, Skipped: 1");
+    expect(html).toContain("Ready PRs: 1, Draft PRs: 1, Escalated: 1.");
+    expect(html).not.toContain("skipped-disclosure");
+    expect(html).not.toContain("\u2014");
     expect(html).toContain('id="lark-data"');
     expect(html).toContain('id="hero-headline"');
     expect(html).toContain('id="attention-section"');

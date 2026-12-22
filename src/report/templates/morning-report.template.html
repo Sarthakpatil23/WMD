@@ -3,50 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lark — Morning Briefing</title>
+  <title>Lark · Morning Report</title>
   <!--
-    Lark Morning Briefing Template (v3 — 3-Tier Progressive Disclosure)
-    ====================================================================
-    Standalone, zero-CDN, single-file HTML report template designed for a calm
-    10-second 8:00 AM scan:
-      Tier 1: Morning headline, plain-English brief, and 3-number pulse
-      Tier 2: Exception-first "Needs your eyes" + File-grouped "Ready to merge" checklist
-      Tier 3: Collapsible "Under the hood" telemetry (cost, models, health, audit log)
+    Lark Morning Report Template (v4 · Linear Quiet)
+    Standalone, zero-CDN, single-file HTML report focused on clarity:
+      1. What Lark did overnight (plain-English summary + key counts)
+      2. What needs your review first (untouched security alerts + Draft PRs)
+      3. Ready-to-merge PRs with direct GitHub links and review checklist
+      4. Quiet shift details drawer (models, agents, health, audit log)
 
-    To populate with a shift's data, replace the JSON inside <script id="lark-data">
+    Hydrate by replacing the JSON inside <script id="lark-data">
     between LARK:DATA:START and LARK:DATA:END (MorningReportSchema v1.0).
   -->
   <style>
     :root {
-      --bg: #09090b;
-      --surface: #111114;
-      --surface-2: #16161a;
-      --surface-hover: #18181d;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.14);
+      --bg: #0e0e10;
+      --surface: #141417;
+      --surface-2: #19191d;
+      --surface-btn: #1b1b20;
+      --border: #222226;
+      --border-strong: #32323a;
 
-      --text: #f4f4f5;
-      --text-secondary: #a1a1aa;
+      --text: #ededef;
+      --text-bright: #fafafa;
+      --text-secondary: #9a9aa3;
       --text-muted: #71717a;
-      --text-faint: #52525b;
 
-      --accent: #8b7cf6;
-      --accent-soft: rgba(139, 124, 246, 0.14);
       --green: #34d399;
-      --green-soft: rgba(52, 211, 153, 0.11);
-      --green-border: rgba(52, 211, 153, 0.28);
       --amber: #fbbf24;
-      --amber-soft: rgba(251, 191, 36, 0.11);
-      --amber-border: rgba(251, 191, 36, 0.28);
       --red: #f87171;
-      --red-soft: rgba(248, 113, 113, 0.1);
-      --red-border: rgba(248, 113, 113, 0.28);
 
       --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", SFMono-Regular, Menlo, Consolas, monospace;
       --radius-sm: 6px;
-      --radius-md: 10px;
-      --radius-lg: 14px;
+      --radius-md: 8px;
+      --radius-lg: 10px;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -63,8 +54,8 @@
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-sans);
-      font-size: 14px;
-      line-height: 1.55;
+      font-size: 13.5px;
+      line-height: 1.5;
     }
 
     button, input {
@@ -76,413 +67,199 @@
     .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
     .page {
-      max-width: 780px;
+      max-width: 880px;
       margin: 0 auto;
-      padding: 36px 24px 88px;
+      padding: 32px 24px 72px;
     }
 
-    /* ── Top Utility Bar ──────────────────────────────────── */
+    /* ── Top Bar ──────────────────────────────────────────── */
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 40px;
+      margin-bottom: 20px;
       flex-wrap: wrap;
     }
 
-    .brand-row {
+    .crumb {
       display: flex;
       align-items: center;
-      gap: 9px;
-      font-size: 13px;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
       min-width: 0;
+      flex-wrap: wrap;
     }
-
-    .brand-mark {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      background: var(--green);
-      flex-shrink: 0;
-    }
-    .brand-mark.warn { background: var(--amber); }
-    .brand-mark.red { background: var(--red); }
-    .brand-mark.muted { background: var(--text-muted); }
 
     .brand-name {
       font-weight: 600;
-      color: var(--text);
+      color: var(--text-bright);
       letter-spacing: -0.01em;
     }
 
-    .sep { color: var(--text-faint); user-select: none; }
+    .sep { color: var(--text-muted); user-select: none; }
 
     .repo-link {
-      color: var(--text-secondary);
+      color: var(--text);
       text-decoration: none;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 280px;
+      max-width: 300px;
     }
-    .repo-link:hover { color: var(--text); }
+    .repo-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
     .topbar-right {
       display: flex;
       align-items: center;
       gap: 12px;
-      font-size: 12.5px;
-      color: var(--text-muted);
+      font-size: 12px;
+      color: var(--text-secondary);
     }
+
+    .safe-note {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
+    }
+
+    .sdot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .sdot.g { background: var(--green); }
+    .sdot.y { background: var(--amber); }
+    .sdot.r { background: var(--red); }
+    .sdot.m { background: var(--text-muted); }
 
     .ghost-btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: transparent;
+      background: var(--surface-btn);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       padding: 5px 10px;
       font-size: 12px;
       font-weight: 500;
-      color: var(--text-secondary);
+      color: var(--text);
       cursor: pointer;
-      transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+      transition: border-color 120ms ease, background 120ms ease;
     }
     .ghost-btn:hover {
       border-color: var(--border-strong);
-      color: var(--text);
-      background: var(--surface);
+      background: #202026;
     }
     .ghost-btn.copied {
-      border-color: var(--green-border);
+      border-color: rgba(52, 211, 153, 0.45);
       color: var(--green);
     }
 
-    /* ── Tier 1: Morning Hero Pulse ───────────────────────── */
-    .morning-hero {
-      margin-bottom: 44px;
-    }
-
-    .eyebrow {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-muted);
-      letter-spacing: 0.01em;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+    /* ── Summary Card ─────────────────────────────────────── */
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      margin-bottom: 22px;
     }
 
     .headline {
-      margin: 0;
-      font-size: 34px;
+      margin: 0 0 6px;
+      font-size: 20px;
       font-weight: 600;
-      letter-spacing: -0.03em;
-      line-height: 1.18;
-      color: var(--text);
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+      color: var(--text-bright);
     }
 
     .brief {
-      margin: 14px 0 0;
-      font-size: 15px;
-      line-height: 1.65;
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.6;
       color: var(--text-secondary);
-      max-width: 66ch;
+      max-width: 72ch;
     }
 
-    .pulse-row {
+    .stat-strip {
       display: flex;
       flex-wrap: wrap;
-      gap: 24px 36px;
-      margin-top: 28px;
-      padding-top: 22px;
+      gap: 14px 24px;
+      margin-top: 16px;
+      padding-top: 14px;
       border-top: 1px solid var(--border);
     }
 
-    .pulse-item {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-
-    .pulse-val {
-      font-size: 22px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      color: var(--text);
+    .stat-item {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
     }
-
-    .pulse-lbl {
-      font-size: 12px;
+    .stat-item strong {
+      color: var(--text-bright);
+      font-weight: 600;
+    }
+    .stat-sub {
       color: var(--text-muted);
+      font-size: 12px;
     }
 
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
-      flex-shrink: 0;
-      display: inline-block;
-    }
-    .dot.green { background: var(--green); }
-    .dot.amber { background: var(--amber); }
-    .dot.red { background: var(--red); }
-    .dot.accent { background: var(--accent); }
-    .dot.muted { background: var(--text-muted); }
-
-    .outcome-strip {
-      display: flex;
-      gap: 3px;
-      height: 5px;
-      width: 100%;
-      margin-top: 22px;
-    }
-
-    .outcome-seg {
-      height: 100%;
-      border-radius: 99px;
-      min-width: 4px;
-    }
-    .outcome-seg.empty { background: #1c1c21; width: 100%; }
-
-    /* ── Section Headers ──────────────────────────────────── */
-    .section {
-      margin-bottom: 42px;
-    }
-
-    .section-head {
+    /* ── Primary Workspace Tabs ───────────────────────────── */
+    .tab-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      border-bottom: 1px solid var(--border);
       margin-bottom: 14px;
       flex-wrap: wrap;
     }
 
-    .section-title-group {
+    .tab-list {
       display: flex;
-      align-items: baseline;
-      gap: 9px;
-    }
-
-    .section-title {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      color: var(--text);
-    }
-
-    .section-count {
-      font-size: 12.5px;
-      color: var(--text-muted);
-    }
-
-    .section-note {
-      font-size: 12.5px;
-      color: var(--text-muted);
-      margin: -6px 0 14px;
-    }
-
-    .segmented {
-      display: inline-flex;
       align-items: center;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 2px;
-      gap: 2px;
+      gap: 20px;
     }
 
-    .seg-btn {
-      background: transparent;
+    .tab-btn {
+      background: none;
       border: none;
-      border-radius: 6px;
-      padding: 4px 10px;
-      font-size: 12px;
+      border-bottom: 2px solid transparent;
+      padding: 8px 0 10px;
+      margin-bottom: -1px;
+      font-size: 13px;
       font-weight: 500;
-      color: var(--text-muted);
+      color: var(--text-secondary);
       cursor: pointer;
-      transition: background 120ms ease, color 120ms ease;
-      white-space: nowrap;
-    }
-    .seg-btn:hover { color: var(--text-secondary); }
-    .seg-btn.active {
-      background: #232329;
-      color: var(--text);
-    }
-
-    /* ── Tier 2A: Needs Your Eyes (Exception-First) ───────── */
-    .attention-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      overflow: hidden;
-    }
-
-    .attention-item {
-      border-bottom: 1px solid var(--border);
-    }
-    .attention-item:last-child { border-bottom: none; }
-
-    .attention-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 14px;
-      align-items: center;
-      padding: 15px 18px;
-      cursor: pointer;
-      transition: background 110ms ease;
-    }
-    .attention-row:hover { background: var(--surface-hover); }
-
-    .file-line {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-      flex-wrap: wrap;
-    }
-
-    .file-name {
-      font-weight: 600;
-      font-size: 13.5px;
-      color: var(--text);
-    }
-
-    .file-dir {
-      font-size: 12px;
-      color: var(--text-faint);
-    }
-
-    .tag {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 500;
-      white-space: nowrap;
+      gap: 7px;
+      transition: color 120ms ease;
     }
-    .tag.red {
-      background: var(--red-soft);
-      color: var(--red);
-      border: 1px solid var(--red-border);
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      color: var(--text-bright);
+      border-bottom-color: var(--text-bright);
     }
-    .tag.amber {
-      background: var(--amber-soft);
-      color: var(--amber);
-      border: 1px solid var(--amber-border);
-    }
-    .tag.green {
-      background: var(--green-soft);
-      color: var(--green);
-      border: 1px solid var(--green-border);
-    }
-    .tag.muted {
-      background: rgba(255, 255, 255, 0.04);
+
+    .tab-count {
+      font-size: 11.5px;
       color: var(--text-muted);
-      border: 1px solid var(--border);
     }
+    .tab-btn.active .tab-count { color: var(--text-secondary); }
 
-    .human-summary {
-      margin-top: 5px;
-      font-size: 13px;
-      color: var(--text-secondary);
-      line-height: 1.5;
-    }
-
-    .chevron {
-      color: var(--text-faint);
-      transition: transform 150ms ease, color 150ms ease;
-      flex-shrink: 0;
-    }
-    .open > .attention-row .chevron,
-    .open > .file-group-head .chevron,
-    .open > .disclosure-bar .chevron {
-      transform: rotate(90deg);
-      color: var(--text-secondary);
-    }
-
-    .attention-drawer {
-      display: none;
-      padding: 2px 18px 18px 33px;
-    }
-    .attention-item.open .attention-drawer { display: block; }
-
-    .finding-subcard {
-      padding: 12px 14px;
-      background: #0c0c0f;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      margin-top: 10px;
-    }
-    .finding-subcard:first-child { margin-top: 0; }
-
-    .finding-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 8px;
-    }
-
-    .finding-title {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text);
-    }
-
-    .kv-line {
-      font-size: 12.5px;
-      color: var(--text-secondary);
-      margin: 6px 0 0;
-      line-height: 1.55;
-    }
-    .kv-line strong { color: var(--text); font-weight: 500; }
-
-    .step-list {
-      margin: 8px 0 0 18px;
-      padding: 0;
-      font-size: 12.5px;
-      color: var(--text-secondary);
-      line-height: 1.6;
-    }
-
-    .patch-wrap {
-      position: relative;
-      margin-top: 10px;
-    }
-
-    .code-box {
-      margin: 0;
-      padding: 10px 12px;
-      background: #060608;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--green);
-      white-space: pre-wrap;
-      overflow-x: auto;
-    }
-
-    /* ── Tier 2B: Ready to Merge (File Groups + Checklist) ── */
-    .ready-controls {
+    .tab-tools {
       display: flex;
       align-items: center;
       gap: 10px;
-      flex-wrap: wrap;
+      padding-bottom: 6px;
     }
 
     .review-progress {
@@ -490,65 +267,154 @@
       color: var(--text-muted);
     }
 
-    .group-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .file-group {
+    .segmented {
+      display: inline-flex;
+      align-items: center;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      border: none;
+      border-radius: 4px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg-btn:hover { color: var(--text-secondary); }
+    .seg-btn.active {
+      background: #232329;
+      color: var(--text-bright);
+    }
+
+    /* ── List Containers & Rows ───────────────────────────── */
+    .section {
+      margin-bottom: 20px;
+    }
+
+    .section-hidden {
+      display: none !important;
+    }
+
+    .list-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
       overflow: hidden;
     }
 
-    .file-group-head {
+    .subhead-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 13px 16px;
-      cursor: pointer;
-      transition: background 110ms ease;
+      padding: 8px 14px;
+      background: #111114;
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.01em;
     }
-    .file-group-head:hover { background: var(--surface-hover); }
 
-    .file-group-body {
-      display: none;
-      border-top: 1px solid var(--border);
+    .subhead-note {
+      font-weight: 400;
+      color: var(--text-muted);
     }
-    .file-group.open .file-group-body { display: block; }
 
-    .pr-item {
+    .item-block {
       border-bottom: 1px solid var(--border);
     }
-    .pr-item:last-child { border-bottom: none; }
+    .item-block:last-child { border-bottom: none; }
 
-    .pr-row {
+    .row {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
       gap: 12px;
       align-items: start;
-      padding: 13px 16px;
+      padding: 12px 14px;
       transition: background 100ms ease;
     }
-    .pr-row:hover { background: var(--surface-hover); }
-    .pr-item.reviewed .pr-title,
-    .pr-item.reviewed .pr-change {
-      color: var(--text-faint);
+    .row:hover { background: var(--surface-2); }
+
+    .row.clickable {
+      grid-template-columns: minmax(0, 1fr) auto;
+      cursor: pointer;
     }
-    .pr-item.reviewed .pr-title {
+
+    .row-main { min-width: 0; }
+
+    .row-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-bright);
+      line-height: 1.45;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .row-title > .sdot {
+      margin-top: 6px;
+    }
+
+    .row-title-text {
+      min-width: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .row-change {
+      margin-top: 3px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .row-meta {
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .row-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      padding-top: 1px;
+    }
+
+    .delta-add { color: var(--green); font-size: 11.5px; }
+    .delta-del { color: var(--red); font-size: 11.5px; }
+
+    .item-block.reviewed .row-title,
+    .item-block.reviewed .row-change {
+      color: var(--text-muted);
+    }
+    .item-block.reviewed .row-title {
       text-decoration: line-through;
-      text-decoration-color: var(--text-faint);
+      text-decoration-color: var(--text-muted);
     }
 
     .check-btn {
-      width: 17px;
-      height: 17px;
+      width: 16px;
+      height: 16px;
       margin-top: 2px;
-      border-radius: 5px;
-      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      border-radius: 4px;
+      border: 1px solid #3f3f46;
       background: transparent;
       display: inline-flex;
       align-items: center;
@@ -559,384 +425,363 @@
       transition: border-color 120ms ease, background 120ms ease;
     }
     .check-btn:hover { border-color: var(--green); }
-    .pr-item.reviewed .check-btn {
+    .item-block.reviewed .check-btn {
       background: var(--green);
       border-color: var(--green);
-      color: #052e16;
+      color: #0e0e10;
     }
 
-    .pr-main { min-width: 0; }
-
-    .pr-title {
-      font-size: 13.5px;
-      font-weight: 500;
-      color: var(--text);
-      line-height: 1.4;
-    }
-
-    .pr-change {
-      margin-top: 4px;
-      font-size: 12.5px;
-      color: var(--text-secondary);
-      line-height: 1.5;
-    }
-
-    .pr-change-prefix {
-      color: var(--text-faint);
-      font-weight: 500;
-      margin-right: 5px;
-    }
-
-    .pr-file-pill {
-      display: inline-block;
-      margin-top: 4px;
-      font-size: 11.5px;
-      color: var(--text-faint);
-    }
-
-    .pr-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-shrink: 0;
-      padding-top: 1px;
-    }
-
-    .delta-add { color: var(--green); font-size: 12px; }
-    .delta-del { color: var(--red); font-size: 12px; }
-
-    .pr-btn {
+    .action-link {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 4px 10px;
+      padding: 4px 9px;
       border-radius: var(--radius-sm);
-      border: 1px solid var(--green-border);
-      background: var(--green-soft);
-      color: var(--green);
+      border: 1px solid #2c2c32;
+      background: var(--surface-btn);
+      color: var(--text);
       text-decoration: none;
       font-size: 12px;
       font-weight: 500;
       white-space: nowrap;
-      transition: background 120ms ease, border-color 120ms ease;
+      transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
     }
-    .pr-btn:hover {
-      background: rgba(52, 211, 153, 0.2);
-      border-color: rgba(52, 211, 153, 0.55);
+    .action-link:hover {
+      border-color: #52525b;
+      background: #222228;
+      color: #ffffff;
     }
-    .pr-btn.draft {
-      border-color: var(--amber-border);
-      background: var(--amber-soft);
+
+    .action-link.draft {
+      border-color: rgba(251, 191, 36, 0.32);
       color: var(--amber);
     }
-    .pr-btn.draft:hover {
-      background: rgba(251, 191, 36, 0.2);
-      border-color: rgba(251, 191, 36, 0.55);
+    .action-link.draft:hover {
+      border-color: rgba(251, 191, 36, 0.65);
     }
 
-    .quiet-empty {
-      padding: 24px 18px;
-      background: var(--surface);
+    .inline-tag {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 1px 7px;
+      border-radius: 4px;
       border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      font-size: 13.5px;
       color: var(--text-secondary);
+      background: #101013;
+      white-space: nowrap;
+    }
+    .inline-tag.red {
+      border-color: rgba(248, 113, 113, 0.3);
+      color: var(--red);
+    }
+    .inline-tag.amber {
+      border-color: rgba(251, 191, 36, 0.3);
+      color: var(--amber);
     }
 
-    /* ── Disclosure Rows (Skipped + Tier 3 Under the Hood) ── */
-    .disclosure {
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
+    .chevron {
+      color: var(--text-muted);
+      transition: transform 140ms ease, color 140ms ease;
+      flex-shrink: 0;
     }
-    .disclosure + .disclosure { border-top: none; }
+    .open > .row .chevron,
+    .open > .file-group-head .chevron,
+    .open > .details-toggle .chevron {
+      transform: rotate(90deg);
+      color: var(--text);
+    }
 
-    .disclosure-bar {
-      width: 100%;
-      background: transparent;
-      border: none;
-      padding: 15px 4px;
+    /* ── Security Advisory Drawer ─────────────────────────── */
+    .advisory-drawer {
+      display: none;
+      padding: 0 14px 14px 28px;
+    }
+    .item-block.open .advisory-drawer { display: block; }
+
+    .finding-card {
+      padding: 11px 13px;
+      background: #101013;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-top: 8px;
+    }
+    .finding-card:first-child { margin-top: 0; }
+
+    .finding-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      text-align: left;
-      cursor: pointer;
-      transition: background 110ms ease;
-    }
-    .disclosure-bar:hover { background: rgba(255, 255, 255, 0.02); }
-
-    .disclosure-left {
-      display: flex;
-      align-items: center;
       gap: 10px;
-      min-width: 0;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
     }
-
-    .disclosure-title {
-      font-size: 13.5px;
+    .finding-title {
+      font-size: 12.5px;
       font-weight: 500;
-      color: var(--text-secondary);
+      color: var(--text-bright);
     }
-    .disclosure.open .disclosure-title { color: var(--text); }
-
-    .disclosure-meta {
+    .kv-line {
       font-size: 12px;
-      color: var(--text-faint);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      color: var(--text-secondary);
+      margin: 5px 0 0;
+      line-height: 1.55;
+    }
+    .kv-line strong { color: var(--text); font-weight: 500; }
+
+    .code-snippet {
+      margin: 8px 0 0;
+      padding: 8px 10px;
+      background: #0a0a0c;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
     }
 
-    .disclosure-body {
-      display: none;
-      padding: 4px 4px 22px;
+    /* ── File Groups (Ready to Merge) ─────────────────────── */
+    .group-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
-    .disclosure.open .disclosure-body { display: block; }
 
-    /* ── Skipped Summary List ─────────────────────────────── */
-    .skip-group {
-      padding: 11px 14px;
+    .file-group {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      margin-bottom: 8px;
-    }
-    .skip-group:last-child { margin-bottom: 0; }
-    .skip-group-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text);
-    }
-    .skip-reason {
-      margin-top: 5px;
-      font-size: 12px;
-      color: var(--text-muted);
-      line-height: 1.5;
+      overflow: hidden;
     }
 
-    /* ── Tier 3: Under the Hood (Telemetry & Audit) ───────── */
-    .hood-head {
+    .file-group-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin: 8px 0 18px;
+      padding: 11px 14px;
+      cursor: pointer;
+      transition: background 100ms ease;
+    }
+    .file-group-head:hover { background: var(--surface-2); }
+
+    .file-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .file-name {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-bright);
+    }
+    .file-dir {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .file-group-body {
+      display: none;
+      border-top: 1px solid var(--border);
+    }
+    .file-group.open .file-group-body { display: block; }
+
+    .empty-state {
+      padding: 20px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* ── Quiet Footer & Shift Details Drawer ──────────────── */
+    .footer-bar {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
       flex-wrap: wrap;
     }
 
-    .hood-kpis {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 16px;
-      margin-bottom: 22px;
+    .details-toggle {
+      background: none;
+      border: none;
+      padding: 4px 2px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .details-toggle:hover { color: var(--text-bright); }
+
+    .details-drawer {
+      display: none;
+      margin-top: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+    .details-wrap.open .details-drawer { display: block; }
+
+    .hood-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
     }
 
-    .hood-kpi-lbl { font-size: 11.5px; color: var(--text-muted); margin-bottom: 4px; }
-    .hood-kpi-val { font-size: 18px; font-weight: 600; color: var(--text); }
-    .hood-kpi-sub { font-size: 11.5px; color: var(--text-faint); margin-top: 2px; }
-
-    .chart-box {
-      margin-bottom: 20px;
-    }
-    .chart-svg {
-      display: block;
-      width: 100%;
-      height: 170px;
-      overflow: visible;
+    .hood-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
     }
 
     .data-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12.5px;
+      font-size: 12px;
     }
     .data-table th {
       text-align: left;
-      font-weight: 400;
-      font-size: 11.5px;
+      font-weight: 500;
+      font-size: 11px;
       color: var(--text-muted);
-      padding: 0 8px 10px;
+      padding: 0 8px 8px;
       border-bottom: 1px solid var(--border);
     }
     .data-table th:first-child, .data-table td:first-child { padding-left: 0; }
     .data-table th:last-child, .data-table td:last-child { padding-right: 0; }
     .data-table th.right, .data-table td.right { text-align: right; }
     .data-table td {
-      padding: 10px 8px;
-      border-bottom: 1px solid var(--border);
+      padding: 8px;
+      border-bottom: 1px solid #1d1d22;
       color: var(--text-secondary);
       vertical-align: middle;
     }
+    .data-table tr:last-child td { border-bottom: none; }
 
-    .share-bar {
-      height: 2px;
-      width: 100%;
-      max-width: 150px;
-      background: rgba(255, 255, 255, 0.06);
-      border-radius: 2px;
-      margin-top: 5px;
-      overflow: hidden;
-    }
-    .share-bar-fill {
-      height: 100%;
-      background: var(--accent);
-    }
-
-    .val-bright { color: var(--text); font-weight: 500; }
+    .val-bright { color: var(--text-bright); font-weight: 500; }
     .val-green { color: var(--green); }
     .val-amber { color: var(--amber); }
-    .val-red { color: var(--red); }
     .val-muted { color: var(--text-muted); }
 
     .show-more-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-top: 12px;
-      font-size: 12px;
+      padding-top: 10px;
+      font-size: 11.5px;
       color: var(--text-muted);
     }
 
-    .footer {
-      margin-top: 48px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 11.5px;
-      color: var(--text-faint);
-      flex-wrap: wrap;
-    }
-
-    @media (max-width: 680px) {
-      .page { padding: 24px 16px 64px; }
-      .headline { font-size: 27px; }
-      .pr-row { grid-template-columns: auto minmax(0, 1fr); }
-      .pr-right { grid-column: 2; padding-top: 4px; }
-      .hood-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 640px) {
+      .page { padding: 20px 14px 56px; }
+      .headline { font-size: 18px; }
+      .row { grid-template-columns: auto minmax(0, 1fr); }
+      .row-right { grid-column: 2; padding-top: 4px; }
       .hide-sm { display: none; }
     }
   </style>
 </head>
 <body>
   <div class="page">
-    <!-- Whisper-Quiet Top Bar -->
     <header class="topbar">
-      <div class="brand-row">
-        <span id="brand-mark" class="brand-mark" aria-hidden="true"></span>
+      <div class="crumb">
         <span class="brand-name">Lark</span>
         <span class="sep">/</span>
-        <a id="repo-link" class="repo-link" href="#" target="_blank" rel="noopener noreferrer">—</a>
+        <a id="repo-link" class="repo-link mono" href="#" target="_blank" rel="noopener noreferrer">repository</a>
+        <span class="sep">·</span>
+        <span id="shift-when" class="num">Overnight shift</span>
       </div>
       <div class="topbar-right">
-        <span id="shift-when" class="num">—</span>
+        <span class="safe-note"><span id="brand-mark" class="sdot g" aria-hidden="true"></span><span>main untouched</span></span>
         <button id="copy-md-btn" class="ghost-btn" type="button">
-          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.3"/>
-            <path d="M10.5 5.5V3.5C10.5 2.95 10.05 2.5 9.5 2.5H3.5C2.95 2.5 2.5 2.95 2.5 3.5V9.5C2.5 10.05 2.95 10.5 3.5 10.5H5.5" stroke="currentColor" stroke-width="1.3"/>
-          </svg>
           <span id="copy-md-label">Copy brief</span>
         </button>
       </div>
     </header>
 
-    <!-- TIER 1: 10-Second Morning Pulse -->
-    <section class="morning-hero" aria-label="Morning summary">
-      <div id="hero-eyebrow" class="eyebrow"></div>
-      <h1 id="hero-headline" class="headline">Morning briefing</h1>
+    <section class="summary-card" aria-label="Morning summary">
+      <h1 id="hero-headline" class="headline">Morning report</h1>
       <p id="hero-brief" class="brief"></p>
-      <div id="pulse-row" class="pulse-row"></div>
-      <div id="outcome-strip" class="outcome-strip" aria-hidden="true"></div>
+      <div id="stat-strip" class="stat-strip"></div>
     </section>
 
-    <!-- TIER 2A: Needs Your Eyes First (Exception-First: Red Escalations + Yellow Drafts) -->
-    <section id="attention-section" class="section" aria-label="Needs your attention" style="display:none;">
-      <div class="section-head">
-        <div class="section-title-group">
-          <h2 class="section-title">Needs your eyes first</h2>
-          <span id="attention-count" class="section-count num"></span>
+    <nav class="tab-bar" aria-label="Report sections">
+      <div class="tab-list" role="tablist">
+        <button id="tab-review" class="tab-btn active" data-main-tab="review" type="button" role="tab" aria-selected="true">
+          <span>Needs review</span>
+          <span id="tab-review-count" class="tab-count num">0</span>
+        </button>
+        <button id="tab-ready" class="tab-btn" data-main-tab="ready" type="button" role="tab" aria-selected="false">
+          <span>Ready to merge</span>
+          <span id="tab-ready-count" class="tab-count num">0</span>
+        </button>
+      </div>
+      <div class="tab-tools">
+        <span id="review-progress" class="review-progress num"></span>
+        <div id="ready-view-toggle" class="segmented" role="tablist" aria-label="PR grouping" style="display:none;">
+          <button class="seg-btn active" data-ready-view="grouped" type="button">By file</button>
+          <button class="seg-btn" data-ready-view="flat" type="button">All PRs</button>
         </div>
       </div>
-      <p class="section-note">High-risk issues Lark intentionally refused to auto-edit, plus draft PRs that need a human check.</p>
-      <div id="attention-list" class="attention-card"></div>
+    </nav>
+
+    <section id="attention-section" class="section" aria-label="Needs your review">
+      <div id="attention-list"></div>
     </section>
 
-    <!-- TIER 2B: Ready to Merge (Grouped by File + Interactive Checklist) -->
-    <section id="ready-section" class="section" aria-label="Ready to merge pull requests">
-      <div class="section-head">
-        <div class="section-title-group">
-          <h2 class="section-title">Ready to merge</h2>
-          <span id="ready-count" class="section-count num"></span>
-        </div>
-        <div class="ready-controls">
-          <span id="review-progress" class="review-progress num"></span>
-          <div id="ready-view-toggle" class="segmented" role="tablist" aria-label="View mode">
-            <button class="seg-btn active" data-ready-view="grouped" type="button">By file</button>
-            <button class="seg-btn" data-ready-view="flat" type="button">All PRs</button>
-          </div>
-        </div>
-      </div>
+    <section id="ready-section" class="section section-hidden" aria-label="Ready to merge pull requests">
       <div id="ready-list"></div>
     </section>
 
-    <!-- TIER 2C + TIER 3: Progressive Disclosure (Skipped + Under the Hood Telemetry) -->
-    <section aria-label="Additional details and run telemetry">
-      <div id="skipped-disclosure" class="disclosure" style="display:none;">
-        <button id="skipped-toggle" class="disclosure-bar" type="button" aria-expanded="false">
-          <span class="disclosure-left">
-            <svg class="chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span id="skipped-title" class="disclosure-title">Skipped tasks</span>
-          </span>
-          <span id="skipped-meta" class="disclosure-meta">Didn't pass safety gates</span>
+    <div id="details-wrap" class="details-wrap">
+      <footer class="footer-bar">
+        <span id="footer-left" class="num">Lark Morning Report</span>
+        <button id="hood-toggle" class="details-toggle" type="button" aria-expanded="false">
+          <svg class="chevron" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Shift details</span>
         </button>
-        <div id="skipped-body" class="disclosure-body"></div>
-      </div>
+      </footer>
 
-      <div id="hood-disclosure" class="disclosure">
-        <button id="hood-toggle" class="disclosure-bar" type="button" aria-expanded="false">
-          <span class="disclosure-left">
-            <svg class="chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span class="disclosure-title">Under the hood · Cost, models &amp; audit log</span>
-          </span>
-          <span id="hood-meta" class="disclosure-meta num"></span>
-        </button>
-        <div id="hood-body" class="disclosure-body">
-          <div class="hood-head">
-            <div class="segmented" role="tablist" aria-label="Telemetry view">
-              <button class="seg-btn active" data-hood-tab="overview" type="button">Overview</button>
-              <button class="seg-btn" data-hood-tab="models" type="button">Models</button>
-              <button class="seg-btn" data-hood-tab="agents" type="button">Agents</button>
-              <button class="seg-btn" data-hood-tab="health" type="button">Health</button>
-              <button class="seg-btn" data-hood-tab="timeline" type="button">Audit log</button>
-            </div>
+      <div id="hood-body" class="details-drawer">
+        <div class="hood-head">
+          <div class="segmented" role="tablist" aria-label="Shift telemetry">
+            <button class="seg-btn active" data-hood-tab="models" type="button">Models</button>
+            <button class="seg-btn" data-hood-tab="agents" type="button">Agents</button>
+            <button class="seg-btn" data-hood-tab="health" type="button">Health</button>
+            <button class="seg-btn" data-hood-tab="timeline" type="button">Audit log</button>
           </div>
-          <div id="hood-content"></div>
+          <span id="hood-meta" class="hood-meta num"></span>
         </div>
+        <div id="hood-content"></div>
       </div>
-    </section>
-
-    <footer class="footer">
-      <span id="footer-left">Lark Morning Briefing · main branch never touched</span>
-      <span id="footer-right" class="mono"></span>
-    </footer>
+    </div>
   </div>
 
   <noscript>
-    <div style="max-width:780px;margin:24px auto;padding:16px 24px;color:#a1a1aa;font-family:sans-serif;border-top:1px solid rgba(255,255,255,0.1);">
-      <!-- LARK:NOSCRIPT:START -->JavaScript is required to render the interactive Lark Morning Briefing.<!-- LARK:NOSCRIPT:END -->
+    <div style="max-width:880px;margin:24px auto;padding:16px 24px;color:#9a9aa3;font-family:sans-serif;border-top:1px solid #222226;">
+      <!-- LARK:NOSCRIPT:START -->JavaScript is required to view the interactive Lark Morning Report.<!-- LARK:NOSCRIPT:END -->
     </div>
   </noscript>
 
   <!-- LARK:DATA:START -->
-  <script id="lark-data" type="application/json">{"schemaVersion":"1.0","generatedAt":"2026-12-22T08:00:00.000Z","shift":{"shiftId":"00000000-0000-4000-8000-000000000000","repoPath":"/path/to/repo","repoRemoteUrl":"https://github.com/org/sample-repo.git","sonarOrg":"org","sonarProjectKey":"org_sample-repo","status":"COMPLETED","startedAt":"2026-12-22T02:00:00.000Z","endedAt":"2026-12-22T08:00:00.000Z","durationMinutes":360,"crashRecoveryCount":0,"executiveBrief":"Template preview — replace the JSON inside #lark-data or run Lark ReporterAgent to populate with real overnight shift telemetry."},"counts":{"totalTasks":0,"greenReadyPrs":0,"yellowDraftPrs":0,"redEscalations":0,"skippedBlocked":0,"pendingRemaining":0},"telemetry":{"falsePositivesDropped":0,"criticApprovals":0,"criticVetoes":0,"averageCriticScore":null,"memoryPromotions":0,"crewStats":[]},"baselineMetrics":{"qualityGateStatus":"OK","bugs":0,"vulnerabilities":0,"codeSmells":0,"securityHotspots":0,"coveragePct":0},"finalMetrics":null,"economics":{"budgetCapUsd":5,"actualOutOfPocketUsd":0,"listPriceEquivalentUsd":0,"costPerVerifiedFixUsd":0,"totalInputTokens":0,"totalOutputTokens":0,"byPillar":{"quality":{"tasks":0,"tokens":0,"costUsd":0},"coverage":{"tasks":0,"tokens":0,"costUsd":0},"docs":{"tasks":0,"tokens":0,"costUsd":0}},"byModel":{}},"tasks":[],"attempts":[],"timeline":[]}</script>
+  <script id="lark-data" type="application/json">{"schemaVersion":"1.0","generatedAt":"2026-12-22T08:00:00.000Z","shift":{"shiftId":"00000000-0000-4000-8000-000000000000","repoPath":"/path/to/repo","repoRemoteUrl":"https://github.com/org/sample-repo.git","sonarOrg":"org","sonarProjectKey":"org_sample-repo","status":"COMPLETED","startedAt":"2026-12-22T02:00:00.000Z","endedAt":"2026-12-22T08:00:00.000Z","durationMinutes":360,"crashRecoveryCount":0,"executiveBrief":"Template preview. Replace #lark-data or run Lark ReporterAgent to populate with real overnight shift data."},"counts":{"totalTasks":0,"greenReadyPrs":0,"yellowDraftPrs":0,"redEscalations":0,"skippedBlocked":0,"pendingRemaining":0},"telemetry":{"falsePositivesDropped":0,"criticApprovals":0,"criticVetoes":0,"averageCriticScore":null,"memoryPromotions":0,"crewStats":[]},"baselineMetrics":{"qualityGateStatus":"OK","bugs":0,"vulnerabilities":0,"codeSmells":0,"securityHotspots":0,"coveragePct":0},"finalMetrics":null,"economics":{"budgetCapUsd":5,"actualOutOfPocketUsd":0,"listPriceEquivalentUsd":0,"costPerVerifiedFixUsd":0,"totalInputTokens":0,"totalOutputTokens":0,"byPillar":{"quality":{"tasks":0,"tokens":0,"costUsd":0},"coverage":{"tasks":0,"tokens":0,"costUsd":0},"docs":{"tasks":0,"tokens":0,"costUsd":0}},"byModel":{}},"tasks":[],"attempts":[],"timeline":[]}</script>
   <!-- LARK:DATA:END -->
 
   <script>
@@ -971,9 +816,14 @@
         }
       }
 
+      const greenTasks = TASKS.filter((t) => t.status === "COMPLETED" && t.risk_tier === "TIER_1_GREEN");
+      const yellowTasks = TASKS.filter((t) => t.status === "COMPLETED" && t.risk_tier === "TIER_2_YELLOW");
+      const redTasks = TASKS.filter((t) => t.status === "ESCALATED_RED");
+
       const state = {
+        mainTab: redTasks.length + yellowTasks.length > 0 ? "review" : "ready",
         readyView: "grouped",
-        hoodTab: "overview",
+        hoodTab: "models",
         timelineLimit: 25,
         reviewed: loadReviewed(),
         openGroups: new Set(),
@@ -984,8 +834,14 @@
       function el(tag, className, text) {
         const node = document.createElement(tag);
         if (className) node.className = className;
-        if (text !== undefined && text !== null) node.textContent = String(text);
+        if (text !== undefined && text !== null) node.textContent = stripEmDash(String(text));
         return node;
+      }
+
+      function stripEmDash(str) {
+        return String(str || "")
+          .replace(/\s+\u2014\s+/g, ". ")
+          .replace(/\u2014/g, ", ");
       }
 
       function svgEl(tag, attrs) {
@@ -997,13 +853,13 @@
       }
 
       function makeChevron() {
-        const s = svgEl("svg", { class: "chevron", width: "14", height: "14", viewBox: "0 0 16 16", fill: "none" });
+        const s = svgEl("svg", { class: "chevron", width: "13", height: "13", viewBox: "0 0 16 16", fill: "none" });
         s.appendChild(svgEl("path", { d: "M6 4L10 8L6 12", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round" }));
         return s;
       }
 
       function makeCheckSvg() {
-        const s = svgEl("svg", { width: "11", height: "11", viewBox: "0 0 16 16", fill: "none" });
+        const s = svgEl("svg", { width: "10", height: "10", viewBox: "0 0 16 16", fill: "none" });
         s.appendChild(svgEl("path", { d: "M3.5 8.5L6.5 11.5L12.5 4.5", stroke: "currentColor", "stroke-width": "2.2", "stroke-linecap": "round", "stroke-linejoin": "round" }));
         return s;
       }
@@ -1044,7 +900,7 @@
 
       function fmtLatency(ms) {
         const v = Number(ms) || 0;
-        if (v <= 0) return "—";
+        if (v <= 0) return "-";
         if (v >= 1000) return (v / 1000).toFixed(1) + "s";
         return Math.round(v) + "ms";
       }
@@ -1062,6 +918,15 @@
         return { slug: "repository", href: "" };
       }
 
+      const REPO = parseRepoSlug(SHIFT.repoRemoteUrl, SHIFT.repoPath);
+
+      function buildGithubFileUrl(filePath, line) {
+        if (!REPO.href || !filePath || filePath === "Repository") return "";
+        const norm = String(filePath).replace(/^\/+/, "");
+        const base = REPO.href + "/blob/HEAD/" + norm.split("/").map(encodeURIComponent).join("/");
+        return line && Number(line) > 0 ? base + "#L" + Number(line) : base;
+      }
+
       function splitPath(filePath) {
         const norm = String(filePath || "General").replaceAll("\\", "/");
         const idx = norm.lastIndexOf("/");
@@ -1069,16 +934,38 @@
         return { name: norm.slice(idx + 1), dir: norm.slice(0, idx) };
       }
 
-      function cleanInlineMarkdown(text) {
-        return String(text || "").replace(/`([^`]+)`/g, "$1").trim();
+      function primaryFileOf(task) {
+        const files = safeParse(task.target_files_json, []);
+        return Array.isArray(files) && files.length > 0 ? String(files[0]) : "Repository";
       }
 
-      function cleanHumanTitle(raw) {
-        if (!raw) return "Maintenance fix";
-        const stripped = cleanInlineMarkdown(raw)
+      function lineNumberOf(task) {
+        const ev = safeParse(task.evidence_json, null);
+        return ev && typeof ev.line === "number" && ev.line > 0 ? ev.line : null;
+      }
+
+      function cleanInlineMarkdown(text) {
+        return stripEmDash(String(text || "").replace(/`([^`]+)`/g, "$1").trim());
+      }
+
+      function cleanHumanTitle(raw, task) {
+        const ev = task ? safeParse(task.evidence_json, null) : null;
+        const evRuleName = ev && typeof ev.ruleName === "string" ? cleanInlineMarkdown(ev.ruleName) : "";
+        const evMsg = ev && typeof ev.message === "string" ? cleanInlineMarkdown(ev.message) : "";
+
+        const candidate = evMsg || raw || "";
+        if (!candidate) return evRuleName || "Maintenance fix";
+
+        const stripped = cleanInlineMarkdown(candidate)
           .replace(/^(?:CODE_SMELL|BUG|VULNERABILITY|SECURITY_HOTSPOT|DOC_DRIFT|COVERAGE)\s*:\s*/i, "")
           .trim();
-        // Keep the first clean sentence if a linter rule message was truncated mid-word
+
+        // Prefer concise Sonar ruleName when the raw message is overly verbose or truncated mid-word
+        const looksTruncated = stripped.length >= 105 && !/[.!?]$/.test(stripped);
+        if (evRuleName && (looksTruncated || stripped.length > 96)) {
+          return evRuleName;
+        }
+
         const dotIdx = stripped.indexOf(". ");
         if (dotIdx > 18 && dotIdx < 110) {
           return stripped.slice(0, dotIdx + 1);
@@ -1092,7 +979,6 @@
           .replace(/^(?:The PR |This PR |The fix |This change )?(?:correctly and minimally |correctly |cleanly |minimally |successfully )?(?:addresses|fixes|resolves)\s+(?:the\s+)?(?:Sonar(?:Qube)?\s+)?(?:accessibility\s+)?(?:code smell|violation|issue|bug|rule)\s+by\s+/i, "")
           .replace(/^(?:Correctly and minimally |Correctly |Successfully |Cleanly )/i, "")
           .trim();
-        // Convert leading gerund ("adding...", "establishing...") into crisp action phrasing
         const gerundMap = [
           [/^adding\b/i, "Added"],
           [/^establishing\b/i, "Established"],
@@ -1137,298 +1023,269 @@
         return list.find((a) => a.verdict_passed === 1) || list[list.length - 1];
       }
 
-      const greenTasks = TASKS.filter((t) => t.status === "COMPLETED" && t.risk_tier === "TIER_1_GREEN");
-      const yellowTasks = TASKS.filter((t) => t.status === "COMPLETED" && t.risk_tier === "TIER_2_YELLOW");
-      const redTasks = TASKS.filter((t) => t.status === "ESCALATED_RED");
-      const skippedTasks = TASKS.filter((t) => t.status === "SKIPPED_FAILED");
-
-      /* ── Tier 1: Morning Pulse ────────────────────────────── */
-      function renderMorningPulse() {
-        const repo = parseRepoSlug(SHIFT.repoRemoteUrl, SHIFT.repoPath);
+      /* ── Header & Summary ─────────────────────────────────── */
+      function renderSummary() {
         const link = document.getElementById("repo-link");
-        link.textContent = repo.slug;
-        if (repo.href) link.href = repo.href;
+        link.textContent = REPO.slug;
+        if (REPO.href) link.href = REPO.href;
         else link.removeAttribute("href");
 
         const readyCount = COUNTS.greenReadyPrs ?? greenTasks.length;
         const draftCount = COUNTS.yellowDraftPrs ?? yellowTasks.length;
         const redCount = COUNTS.redEscalations ?? redTasks.length;
-        const skippedCount = COUNTS.skippedBlocked ?? skippedTasks.length;
+        const totalPrs = readyCount + draftCount;
+        const reviewCount = redCount + draftCount;
         const dur = fmtDuration(SHIFT.durationMinutes || 0);
         const crashes = SHIFT.crashRecoveryCount || 0;
 
-        const mark = document.getElementById("brand-mark");
-        if (redCount > 0) mark.className = "brand-mark warn";
-        else if (readyCount + draftCount > 0) mark.className = "brand-mark";
-        else mark.className = "brand-mark muted";
-
         const startDate = SHIFT.startedAt ? new Date(SHIFT.startedAt) : null;
         const datePart = startDate && !Number.isNaN(startDate.getTime())
-          ? startDate.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })
-          : "Overnight shift";
+          ? startDate.toLocaleDateString([], { month: "short", day: "numeric" })
+          : "Overnight";
         document.getElementById("shift-when").textContent = datePart + " · " + dur;
 
-        // Eyebrow
-        const eyebrow = document.getElementById("hero-eyebrow");
-        eyebrow.textContent = "";
-        eyebrow.appendChild(document.createTextNode("While you slept"));
-        eyebrow.appendChild(el("span", "sep", "·"));
-        eyebrow.appendChild(document.createTextNode("main branch untouched"));
-        if (crashes > 0) {
-          eyebrow.appendChild(el("span", "sep", "·"));
-          eyebrow.appendChild(el("span", "val-amber", crashes + (crashes === 1 ? " crash auto-recovered" : " crashes auto-recovered")));
-        }
-
-        // Calm, plain-English headline
-        let headline;
-        if (readyCount > 0 && redCount > 0) {
-          headline = readyCount + (readyCount === 1 ? " PR ready to merge" : " PRs ready to merge") + ", " + redCount + " held for your eyes.";
-        } else if (readyCount > 0 && draftCount > 0) {
-          headline = readyCount + " ready to merge and " + draftCount + " draft " + (draftCount === 1 ? "PR" : "PRs") + " waiting.";
-        } else if (readyCount > 0) {
-          headline = readyCount + (readyCount === 1 ? " PR ready to merge." : " PRs ready to merge.");
-        } else if (draftCount > 0) {
-          headline = draftCount + " draft " + (draftCount === 1 ? "PR needs" : "PRs need") + " a quick review.";
+        let headline = "";
+        if (totalPrs > 0 && reviewCount > 0) {
+          headline = totalPrs + " verified " + (totalPrs === 1 ? "PR" : "PRs") + " opened overnight. " + reviewCount + (reviewCount === 1 ? " item needs" : " items need") + " your review first.";
+        } else if (totalPrs > 0) {
+          headline = totalPrs + " verified " + (totalPrs === 1 ? "PR" : "PRs") + " ready to merge.";
         } else if (redCount > 0) {
-          headline = redCount + (redCount === 1 ? " high-risk issue" : " high-risk issues") + " flagged for you.";
+          headline = redCount + " high-risk " + (redCount === 1 ? "issue" : "issues") + " held for your review.";
         } else {
-          headline = "All quiet overnight — nothing needed changes.";
+          headline = "All quiet overnight. No changes needed.";
         }
         document.getElementById("hero-headline").textContent = headline;
 
-        // Plain-English morning brief (make it human and readable)
         const filesTouched = new Set(greenTasks.concat(yellowTasks).map(primaryFileOf));
         const redFiles = new Set(redTasks.map(primaryFileOf));
         let briefText = "";
-        if (readyCount + draftCount > 0) {
+        if (totalPrs > 0) {
           const fileNames = Array.from(filesTouched).map((f) => splitPath(f).name).slice(0, 3);
-          const extraFiles = filesTouched.size > 3 ? " and " + (filesTouched.size - 3) + " more" : "";
+          const extra = filesTouched.size > 3 ? " and " + (filesTouched.size - 3) + " more files" : "";
           briefText =
-            "Lark verified changes across " + fileNames.join(", ") + extraFiles +
-            " with tests and a cross-model code review.";
+            readyCount + " low-risk " + (readyCount === 1 ? "fix" : "fixes") +
+            " passed all checks across " + fileNames.join(", ") + extra + ".";
+          if (draftCount > 0) {
+            briefText += " " + draftCount + " medium-risk " + (draftCount === 1 ? "change was" : "changes were") + " opened as Draft PRs.";
+          }
           if (redCount > 0) {
             const redNames = Array.from(redFiles).map((f) => splitPath(f).name).slice(0, 2);
-            briefText += " It stopped short of editing " + redNames.join(" & ") + " because of higher blast radius — see the advisories below.";
+            briefText += " " + redCount + " security findings in " + redNames.join(" and ") + " were left untouched for your approval.";
           }
         } else if (SHIFT.executiveBrief) {
-          briefText = SHIFT.executiveBrief;
+          briefText = stripEmDash(SHIFT.executiveBrief);
         } else {
-          briefText = "Queue finished cleanly with zero unverified edits and zero cost.";
+          briefText = "Shift finished cleanly with zero unverified edits.";
         }
         document.getElementById("hero-brief").textContent = briefText;
 
-        // 3–4 clean human-readable pulse figures (no token/API jargon!)
-        const pulse = document.getElementById("pulse-row");
-        pulse.textContent = "";
-        const pulseItems = [
-          { dot: "green", val: String(readyCount), lbl: "Ready to merge" },
-          ...(draftCount > 0 ? [{ dot: "amber", val: String(draftCount), lbl: "Draft PRs" }] : []),
-          { dot: redCount > 0 ? "red" : "muted", val: String(redCount), lbl: "Held for you" },
-          { dot: "muted", val: fmtUsd(ECON.actualOutOfPocketUsd || 0), lbl: (ECON.listPriceEquivalentUsd || 0) > 0 ? fmtUsd(ECON.listPriceEquivalentUsd) + " est. compute" : "Spent overnight" },
-          { dot: "accent", val: dur, lbl: "Shift duration" },
+        const strip = document.getElementById("stat-strip");
+        strip.textContent = "";
+        const stats = [
+          ...(redCount > 0 ? [{ dot: "r", val: String(redCount), lbl: redCount === 1 ? "Security alert" : "Security alerts" }] : []),
+          ...(draftCount > 0 ? [{ dot: "y", val: String(draftCount), lbl: draftCount === 1 ? "Draft PR" : "Draft PRs" }] : []),
+          { dot: "g", val: String(readyCount), lbl: "Ready to merge" },
+          {
+            dot: "m",
+            val: fmtUsd(ECON.actualOutOfPocketUsd || 0),
+            lbl: "spent",
+            sub: (ECON.listPriceEquivalentUsd || 0) > 0 ? "(" + fmtUsd(ECON.listPriceEquivalentUsd) + " list eq)" : "",
+          },
         ];
-        pulseItems.forEach((it) => {
-          const box = el("div", "pulse-item");
-          const valRow = el("div", "pulse-val num");
-          valRow.appendChild(el("span", "dot " + it.dot));
-          valRow.appendChild(document.createTextNode(it.val));
-          box.appendChild(valRow);
-          box.appendChild(el("div", "pulse-lbl", it.lbl));
-          pulse.appendChild(box);
+        stats.forEach((s) => {
+          const item = el("span", "stat-item");
+          item.appendChild(el("span", "sdot " + s.dot));
+          item.appendChild(el("strong", "num", s.val));
+          item.appendChild(document.createTextNode(s.lbl));
+          if (s.sub) item.appendChild(el("span", "stat-sub num", s.sub));
+          strip.appendChild(item);
         });
 
-        // Subtle 5px proportion strip
-        const strip = document.getElementById("outcome-strip");
-        strip.textContent = "";
-        const segs = [
-          { count: readyCount, color: "#34d399" },
-          { count: draftCount, color: "#fbbf24" },
-          { count: redCount, color: "#f87171" },
-          { count: skippedCount, color: "#3f3f46" },
-        ].filter((s) => s.count > 0);
-        if (segs.length === 0) {
-          strip.appendChild(el("div", "outcome-seg empty"));
-        } else {
-          segs.forEach((s) => {
-            const seg = el("div", "outcome-seg");
-            seg.style.flex = String(s.count);
-            seg.style.background = s.color;
-            strip.appendChild(seg);
-          });
-        }
+        document.getElementById("tab-review-count").textContent = String(reviewCount);
+        document.getElementById("tab-ready-count").textContent = String(readyCount);
+
+        const shortId = String(SHIFT.shiftId || "").slice(0, 8);
+        const avgCritic = TELEM.averageCriticScore;
+        const footParts = [];
+        if (shortId) footParts.push("Shift " + shortId);
+        if (crashes > 0) footParts.push(crashes + (crashes === 1 ? " crash recovery" : " crash recoveries"));
+        if (avgCritic !== null && avgCritic !== undefined) footParts.push("Critic avg " + Number(avgCritic).toFixed(1) + "/10");
+        footParts.push(fmtUsd(ECON.actualOutOfPocketUsd || 0) + " spent");
+        document.getElementById("footer-left").textContent = footParts.join(" · ");
 
         const totalTokens = (ECON.totalInputTokens || 0) + (ECON.totalOutputTokens || 0);
         document.getElementById("hood-meta").textContent =
-          fmtUsd(ECON.actualOutOfPocketUsd || 0) + " actual · " + fmtCompact(totalTokens) + " tokens · " + TIMELINE.length + " events";
-
-        const shortId = String(SHIFT.shiftId || "").slice(0, 8);
-        document.getElementById("footer-right").textContent = shortId ? "shift " + shortId : "";
+          fmtCompact(totalTokens) + " tokens · " + TIMELINE.length + " events";
       }
 
-      function primaryFileOf(task) {
-        const files = safeParse(task.target_files_json, []);
-        return Array.isArray(files) && files.length > 0 ? String(files[0]) : "Repository";
+      /* ── Progress Counter ─────────────────────────────────── */
+      function updateReviewProgress() {
+        const allPrTasks = yellowTasks.concat(greenTasks);
+        const progressEl = document.getElementById("review-progress");
+        if (allPrTasks.length === 0) {
+          progressEl.textContent = "";
+          return;
+        }
+        const done = allPrTasks.filter((t) => state.reviewed.has(t.task_id)).length;
+        progressEl.textContent = done + " of " + allPrTasks.length + " PRs reviewed";
       }
 
-      /* ── Tier 2A: Needs Your Eyes First ───────────────────── */
+      /* ── Tab 1: Needs Review (Red Security + Yellow Drafts) ─ */
       function renderAttentionSection() {
-        const sec = document.getElementById("attention-section");
-        const list = document.getElementById("attention-list");
-        const attentionCount = redTasks.length + yellowTasks.length;
+        const container = document.getElementById("attention-list");
+        container.textContent = "";
 
-        if (attentionCount === 0) {
-          sec.style.display = "none";
+        if (redTasks.length === 0 && yellowTasks.length === 0) {
+          container.appendChild(
+            el("div", "empty-state", "Nothing requires manual review first. Check Ready to merge for verified PRs."),
+          );
           return;
         }
 
-        sec.style.display = "block";
-        document.getElementById("attention-count").textContent = String(attentionCount);
-        list.textContent = "";
+        const card = el("div", "list-card");
 
-        // Group Red Escalations by file so 4 findings in AuthContext.jsx appear as 1 clean file entry
-        const redByFile = new Map();
-        redTasks.forEach((task) => {
-          const f = primaryFileOf(task);
-          const arr = redByFile.get(f) || [];
-          arr.push(task);
-          redByFile.set(f, arr);
-        });
+        if (redTasks.length > 0) {
+          const sh = el("div", "subhead-row");
+          sh.appendChild(el("span", "", "Security alerts (" + redTasks.length + ")"));
+          sh.appendChild(el("span", "subhead-note", "Untouched. Click a file to view remediation."));
+          card.appendChild(sh);
 
-        redByFile.forEach((fileTasks, filePath) => {
-          const key = "red:" + filePath;
-          const isOpen = state.openAttention.has(key);
-          const item = el("div", "attention-item" + (isOpen ? " open" : ""));
-          const parts = splitPath(filePath);
-          const firstAdv = safeParse(fileTasks[0].escalation_json, null);
-
-          const row = el("div", "attention-row");
-          row.setAttribute("role", "button");
-          row.setAttribute("tabindex", "0");
-
-          const left = el("div");
-          const fl = el("div", "file-line");
-          fl.appendChild(el("span", "dot red"));
-          fl.appendChild(el("span", "file-name", parts.name));
-          if (parts.dir) fl.appendChild(el("span", "file-dir mono", parts.dir));
-          fl.appendChild(
-            el("span", "tag red", fileTasks.length === 1 ? "Untouched · High risk" : fileTasks.length + " held · Untouched"),
-          );
-          left.appendChild(fl);
-
-          const summaryTxt = cleanInlineMarkdown(
-            (firstAdv && firstAdv.summary) || cleanHumanTitle(fileTasks[0].title),
-          );
-          left.appendChild(el("div", "human-summary", summaryTxt));
-          row.appendChild(left);
-          row.appendChild(makeChevron());
-
-          const toggle = () => {
-            if (state.openAttention.has(key)) {
-              state.openAttention.delete(key);
-              item.classList.remove("open");
-            } else {
-              state.openAttention.add(key);
-              item.classList.add("open");
-            }
-          };
-          row.addEventListener("click", toggle);
-          row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
-          item.appendChild(row);
-
-          const drawer = el("div", "attention-drawer");
-          fileTasks.forEach((task) => {
-            const adv = safeParse(task.escalation_json, null);
-            const sub = el("div", "finding-subcard");
-            const fh = el("div", "finding-head");
-            fh.appendChild(el("span", "finding-title", cleanInlineMarkdown((adv && adv.summary) || cleanHumanTitle(task.title))));
-            if (adv && adv.cweOrCategory) {
-              fh.appendChild(el("span", "tag red mono", adv.cweOrCategory));
-            } else if (task.sonar_rule) {
-              fh.appendChild(el("span", "tag muted mono", task.sonar_rule));
-            }
-            sub.appendChild(fh);
-
-            if (adv && adv.rootCause) {
-              const p = el("p", "kv-line");
-              p.appendChild(el("strong", "", "Why Lark held it: "));
-              p.appendChild(document.createTextNode(adv.rootCause));
-              sub.appendChild(p);
-            }
-            if (adv && adv.blastRadius) {
-              const p = el("p", "kv-line");
-              p.appendChild(el("strong", "", "Impact: "));
-              p.appendChild(document.createTextNode(adv.blastRadius));
-              sub.appendChild(p);
-            }
-            if (adv && Array.isArray(adv.recommendedFixStrategy) && adv.recommendedFixStrategy.length > 0) {
-              const p = el("p", "kv-line");
-              p.appendChild(el("strong", "", "Suggested next step: "));
-              p.appendChild(document.createTextNode(cleanInlineMarkdown(adv.recommendedFixStrategy[0])));
-              sub.appendChild(p);
-            }
-            drawer.appendChild(sub);
+          const redByFile = new Map();
+          redTasks.forEach((task) => {
+            const f = primaryFileOf(task);
+            const arr = redByFile.get(f) || [];
+            arr.push(task);
+            redByFile.set(f, arr);
           });
-          item.appendChild(drawer);
-          list.appendChild(item);
-        });
 
-        // Yellow Draft PRs (gist of issue + what changed + Draft PR link — no inline code diff)
-        yellowTasks.forEach((task) => {
-          const item = el("div", "attention-item");
-          const parts = splitPath(primaryFileOf(task));
-          const att = bestAttempt(task.task_id);
+          redByFile.forEach((fileTasks, filePath) => {
+            const key = "red:" + filePath;
+            const isOpen = state.openAttention.has(key);
+            const block = el("div", "item-block" + (isOpen ? " open" : ""));
+            const parts = splitPath(filePath);
+            const firstAdv = safeParse(fileTasks[0].escalation_json, null);
+            const lines = fileTasks.map(lineNumberOf).filter(Boolean);
+            const firstLine = lines.length > 0 ? lines[0] : null;
+            const fileHref = buildGithubFileUrl(filePath, firstLine);
 
-          const row = el("div", "attention-row");
-          row.style.cursor = "default";
+            const row = el("div", "row clickable");
+            row.setAttribute("role", "button");
+            row.setAttribute("tabindex", "0");
 
-          const left = el("div");
-          const fl = el("div", "file-line");
-          fl.appendChild(el("span", "dot amber"));
-          fl.appendChild(el("span", "file-name", parts.name));
-          if (parts.dir) fl.appendChild(el("span", "file-dir mono", parts.dir));
-          fl.appendChild(el("span", "tag amber", "Draft PR · Medium risk"));
-          left.appendChild(fl);
+            const main = el("div", "row-main");
+            const title = el("div", "row-title");
+            title.appendChild(el("span", "sdot r"));
+            const titleText = el("span", "row-title-text");
+            titleText.appendChild(el("span", "", cleanInlineMarkdown((firstAdv && firstAdv.summary) || cleanHumanTitle(fileTasks[0].title, fileTasks[0]))));
+            if (fileTasks.length > 1) {
+              titleText.appendChild(el("span", "inline-tag red", fileTasks.length + " findings"));
+            }
+            title.appendChild(titleText);
+            main.appendChild(title);
 
-          left.appendChild(el("div", "human-summary", cleanHumanTitle(task.title)));
-          const changed = cleanWhatChanged(att && att.critic_verdict);
-          if (changed) {
-            const cLine = el("div", "pr-change");
-            cLine.appendChild(el("span", "pr-change-prefix", "Changed:"));
-            cLine.appendChild(document.createTextNode(changed));
-            left.appendChild(cLine);
-          }
-          row.appendChild(left);
+            const meta = el("div", "row-meta mono");
+            meta.appendChild(el("span", "", filePath + (lines.length > 0 ? " : " + lines.join(", ") : "")));
+            meta.appendChild(el("span", "", "·"));
+            meta.appendChild(el("span", "", "0 lines modified"));
+            main.appendChild(meta);
+            row.appendChild(main);
 
-          const right = el("div", "pr-right");
-          if (att && ((att.diff_insertions || 0) > 0 || (att.diff_deletions || 0) > 0)) {
-            const stat = el("span", "mono");
-            stat.appendChild(el("span", "delta-add", "+" + (att.diff_insertions || 0)));
-            stat.appendChild(document.createTextNode(" "));
-            stat.appendChild(el("span", "delta-del", "-" + (att.diff_deletions || 0)));
-            right.appendChild(stat);
-          }
-          const prHref = safeUrl(task.pr_url);
-          if (prHref) {
-            const a = el("a", "pr-btn draft", "Draft #" + (task.pr_number || "") + " ↗");
-            a.href = prHref;
-            a.target = "_blank";
-            a.rel = "noopener noreferrer";
-            right.appendChild(a);
-          }
-          row.appendChild(right);
-          item.appendChild(row);
-          list.appendChild(item);
-        });
+            const right = el("div", "row-right");
+            if (fileHref) {
+              const a = el("a", "action-link", "View file ↗");
+              a.href = fileHref;
+              a.target = "_blank";
+              a.rel = "noopener noreferrer";
+              a.addEventListener("click", (e) => e.stopPropagation());
+              right.appendChild(a);
+            }
+            right.appendChild(makeChevron());
+            row.appendChild(right);
+
+            const toggle = () => {
+              if (state.openAttention.has(key)) {
+                state.openAttention.delete(key);
+                block.classList.remove("open");
+              } else {
+                state.openAttention.add(key);
+                block.classList.add("open");
+              }
+            };
+            row.addEventListener("click", toggle);
+            row.addEventListener("keydown", (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                toggle();
+              }
+            });
+            block.appendChild(row);
+
+            const drawer = el("div", "advisory-drawer");
+            fileTasks.forEach((task) => {
+              const adv = safeParse(task.escalation_json, null);
+              const ln = lineNumberOf(task);
+              const sub = el("div", "finding-card");
+              const top = el("div", "finding-top");
+              top.appendChild(el("span", "finding-title", cleanInlineMarkdown((adv && adv.summary) || cleanHumanTitle(task.title, task))));
+              if (adv && adv.cweOrCategory) {
+                top.appendChild(el("span", "inline-tag red mono", adv.cweOrCategory));
+              } else if (task.sonar_rule) {
+                top.appendChild(el("span", "inline-tag mono", task.sonar_rule + (ln ? " · L" + ln : "")));
+              }
+              sub.appendChild(top);
+
+              if (adv && adv.rootCause) {
+                const p = el("p", "kv-line");
+                p.appendChild(el("strong", "", "Why Lark held it: "));
+                p.appendChild(document.createTextNode(stripEmDash(adv.rootCause)));
+                sub.appendChild(p);
+              }
+              if (adv && adv.blastRadius) {
+                const p = el("p", "kv-line");
+                p.appendChild(el("strong", "", "Impact: "));
+                p.appendChild(document.createTextNode(stripEmDash(adv.blastRadius)));
+                sub.appendChild(p);
+              }
+              if (adv && Array.isArray(adv.recommendedFixStrategy) && adv.recommendedFixStrategy.length > 0) {
+                const p = el("p", "kv-line");
+                p.appendChild(el("strong", "", "Suggested fix: "));
+                p.appendChild(document.createTextNode(cleanInlineMarkdown(adv.recommendedFixStrategy[0])));
+                sub.appendChild(p);
+              }
+              if (adv && typeof adv.codeSnippet === "string" && adv.codeSnippet.trim().length > 0) {
+                sub.appendChild(el("pre", "code-snippet", adv.codeSnippet.trim()));
+              }
+              drawer.appendChild(sub);
+            });
+            block.appendChild(drawer);
+            card.appendChild(block);
+          });
+        }
+
+        if (yellowTasks.length > 0) {
+          const sh = el("div", "subhead-row");
+          sh.appendChild(el("span", "", "Draft PRs (" + yellowTasks.length + ")"));
+          sh.appendChild(el("span", "subhead-note", "Verified medium-risk changes. Review before merging."));
+          card.appendChild(sh);
+
+          yellowTasks.forEach((task) => {
+            card.appendChild(buildPrRow(task, true, true));
+          });
+        }
+
+        container.appendChild(card);
       }
 
-      /* ── Tier 2B: Ready to Merge (Issue + What Changed + PR Link) ── */
-      function buildPrRow(task, showFileInRow) {
+      /* ── Shared PR Row Builder ────────────────────────────── */
+      function buildPrRow(task, showFileInRow, isDraft) {
         const isReviewed = state.reviewed.has(task.task_id);
         const att = bestAttempt(task.task_id);
-        const parts = splitPath(primaryFileOf(task));
+        const filePath = primaryFileOf(task);
+        const parts = splitPath(filePath);
+        const ln = lineNumberOf(task);
 
-        const wrap = el("div", "pr-item" + (isReviewed ? " reviewed" : ""));
-        const row = el("div", "pr-row");
+        const wrap = el("div", "item-block" + (isReviewed ? " reviewed" : ""));
+        const row = el("div", "row");
 
         const chk = el("button", "check-btn");
         chk.type = "button";
@@ -1438,29 +1295,39 @@
           if (state.reviewed.has(task.task_id)) state.reviewed.delete(task.task_id);
           else state.reviewed.add(task.task_id);
           saveReviewed(state.reviewed);
+          renderAttentionSection();
           renderReadySection();
+          updateReviewProgress();
         });
         row.appendChild(chk);
 
-        const main = el("div", "pr-main");
-        const issueTxt = cleanHumanTitle(task.title);
-        main.appendChild(el("div", "pr-title", showFileInRow ? parts.name + " · " + issueTxt : issueTxt));
+        const main = el("div", "row-main");
+        const title = el("div", "row-title");
+        title.appendChild(el("span", "sdot " + (isDraft ? "y" : "g")));
+        title.appendChild(el("span", "row-title-text", cleanHumanTitle(task.title, task)));
+        main.appendChild(title);
 
         const changedTxt = cleanWhatChanged(att && att.critic_verdict);
         if (changedTxt) {
-          const changeLine = el("div", "pr-change");
-          changeLine.appendChild(el("span", "pr-change-prefix", "Changed:"));
-          changeLine.appendChild(document.createTextNode(changedTxt));
-          main.appendChild(changeLine);
+          main.appendChild(el("div", "row-change", changedTxt));
         }
-        if (showFileInRow && parts.dir) {
-          main.appendChild(el("div", "pr-file-pill mono", parts.dir + "/" + parts.name));
+
+        const meta = el("div", "row-meta mono");
+        if (showFileInRow) {
+          meta.appendChild(el("span", "", filePath + (ln ? " : " + ln : "")));
+        } else if (ln) {
+          meta.appendChild(el("span", "", "Line " + ln));
         }
+        if (task.sonar_rule) {
+          if (meta.childNodes.length > 0) meta.appendChild(el("span", "", "·"));
+          meta.appendChild(el("span", "", task.sonar_rule));
+        }
+        if (meta.childNodes.length > 0) main.appendChild(meta);
         row.appendChild(main);
 
-        const right = el("div", "pr-right");
+        const right = el("div", "row-right");
         if (att && ((att.diff_insertions || 0) > 0 || (att.diff_deletions || 0) > 0)) {
-          const stat = el("span", "mono");
+          const stat = el("span", "mono hide-sm");
           stat.appendChild(el("span", "delta-add", "+" + (att.diff_insertions || 0)));
           stat.appendChild(document.createTextNode(" "));
           stat.appendChild(el("span", "delta-del", "-" + (att.diff_deletions || 0)));
@@ -1468,7 +1335,8 @@
         }
         const prHref = safeUrl(task.pr_url);
         if (prHref) {
-          const a = el("a", "pr-btn", "PR #" + (task.pr_number || "") + " ↗");
+          const label = (isDraft ? "Draft #" : "PR #") + (task.pr_number || "") + " ↗";
+          const a = el("a", "action-link" + (isDraft ? " draft" : ""), label);
           a.href = prHref;
           a.target = "_blank";
           a.rel = "noopener noreferrer";
@@ -1476,7 +1344,9 @@
             if (!state.reviewed.has(task.task_id)) {
               state.reviewed.add(task.task_id);
               saveReviewed(state.reviewed);
+              renderAttentionSection();
               renderReadySection();
+              updateReviewProgress();
             }
           });
           right.appendChild(a);
@@ -1486,37 +1356,27 @@
         return wrap;
       }
 
+      /* ── Tab 2: Ready to Merge ────────────────────────────── */
       function renderReadySection() {
         const container = document.getElementById("ready-list");
         const toggleEl = document.getElementById("ready-view-toggle");
-        const progressEl = document.getElementById("review-progress");
-        document.getElementById("ready-count").textContent = String(greenTasks.length);
         container.textContent = "";
 
         if (greenTasks.length === 0) {
           toggleEl.style.display = "none";
-          progressEl.textContent = "";
-          container.appendChild(
-            el("div", "quiet-empty", "No pull requests were opened on this shift — nothing to merge."),
-          );
+          container.appendChild(el("div", "empty-state", "No ready-to-merge PRs on this shift."));
           return;
         }
 
-        toggleEl.style.display = "inline-flex";
-        const doneCount = greenTasks.filter((t) => state.reviewed.has(t.task_id)).length;
-        progressEl.textContent = doneCount + " of " + greenTasks.length + " reviewed";
+        toggleEl.style.display = state.mainTab === "ready" ? "inline-flex" : "none";
 
         if (state.readyView === "flat") {
-          const card = el("div", "file-group open");
-          const body = el("div", "file-group-body");
-          body.style.borderTop = "none";
-          greenTasks.forEach((task) => body.appendChild(buildPrRow(task, true)));
-          card.appendChild(body);
+          const card = el("div", "list-card");
+          greenTasks.forEach((task) => card.appendChild(buildPrRow(task, true, false)));
           container.appendChild(card);
           return;
         }
 
-        // Group by file (sorted by PR count descending)
         const byFile = new Map();
         greenTasks.forEach((task) => {
           const f = primaryFileOf(task);
@@ -1526,7 +1386,6 @@
         });
         const groups = Array.from(byFile.entries()).sort((a, b) => b[1].length - a[1].length);
 
-        // Auto-expand first group on initial load so PRs are immediately clickable
         if (state.openGroups.size === 0 && groups.length > 0) {
           groups.forEach(([fp], idx) => {
             if (idx === 0 || groups.length <= 3) state.openGroups.add(fp);
@@ -1553,12 +1412,12 @@
 
           const head = el("div", "file-group-head");
           const left = el("div", "file-line");
-          left.appendChild(el("span", "dot green"));
+          left.appendChild(el("span", "sdot g"));
           left.appendChild(el("span", "file-name", parts.name));
           if (parts.dir) left.appendChild(el("span", "file-dir mono", parts.dir));
           head.appendChild(left);
 
-          const right = el("div", "pr-right");
+          const right = el("div", "row-right");
           if (ins > 0 || del > 0) {
             const stat = el("span", "mono hide-sm");
             stat.appendChild(el("span", "delta-add", "+" + ins));
@@ -1567,7 +1426,7 @@
             right.appendChild(stat);
           }
           right.appendChild(
-            el("span", "tag " + (rev === fileTasks.length ? "muted" : "green"),
+            el("span", "inline-tag num",
               rev === fileTasks.length
                 ? "All reviewed"
                 : fileTasks.length + (fileTasks.length === 1 ? " PR" : " PRs")),
@@ -1587,7 +1446,7 @@
           groupEl.appendChild(head);
 
           const body = el("div", "file-group-body");
-          fileTasks.forEach((task) => body.appendChild(buildPrRow(task, false)));
+          fileTasks.forEach((task) => body.appendChild(buildPrRow(task, false, false)));
           groupEl.appendChild(body);
           stack.appendChild(groupEl);
         });
@@ -1595,138 +1454,7 @@
         container.appendChild(stack);
       }
 
-      /* ── Tier 2C: Quietly Skipped (Collapsed by Default) ──── */
-      function renderSkippedDisclosure() {
-        const disc = document.getElementById("skipped-disclosure");
-        if (skippedTasks.length === 0) {
-          disc.style.display = "none";
-          return;
-        }
-        disc.style.display = "block";
-        document.getElementById("skipped-title").textContent =
-          skippedTasks.length + (skippedTasks.length === 1 ? " task skipped" : " tasks skipped");
-        document.getElementById("skipped-meta").textContent = "Held back by safety gates · Click to inspect";
-
-        const body = document.getElementById("skipped-body");
-        body.textContent = "";
-
-        // Group skipped tasks by file for clean scannability
-        const byFile = new Map();
-        skippedTasks.forEach((t) => {
-          const f = primaryFileOf(t);
-          const arr = byFile.get(f) || [];
-          arr.push(t);
-          byFile.set(f, arr);
-        });
-
-        Array.from(byFile.entries())
-          .sort((a, b) => b[1].length - a[1].length)
-          .forEach(([filePath, list]) => {
-            const box = el("div", "skip-group");
-            const head = el("div", "skip-group-head");
-            head.appendChild(el("span", "mono", filePath));
-            head.appendChild(el("span", "tag muted", list.length + " skipped"));
-            box.appendChild(head);
-
-            const sampleReason = list.find((t) => t.last_error)?.last_error;
-            if (sampleReason) {
-              const firstPart = String(sampleReason).split(/\s*\|\s*/)[0] || sampleReason;
-              box.appendChild(el("div", "skip-reason", firstPart.slice(0, 220)));
-            }
-            body.appendChild(box);
-          });
-      }
-
-      /* ── Tier 3: Under the Hood (Telemetry & Audit Log) ───── */
-      function buildSmoothPath(points, baselineY) {
-        if (points.length === 0) return { line: "", area: "" };
-        if (points.length === 1) {
-          return { line: "M " + points[0].x + " " + points[0].y, area: "" };
-        }
-        let line = "M " + points[0].x.toFixed(1) + " " + points[0].y.toFixed(1);
-        for (let i = 0; i < points.length - 1; i++) {
-          const p0 = points[i];
-          const p1 = points[i + 1];
-          const cx = (p0.x + p1.x) / 2;
-          line += " C " + cx.toFixed(1) + " " + p0.y.toFixed(1) + ", " + cx.toFixed(1) + " " + p1.y.toFixed(1) + ", " + p1.x.toFixed(1) + " " + p1.y.toFixed(1);
-        }
-        const area = line + " L " + points[points.length - 1].x.toFixed(1) + " " + baselineY + " L " + points[0].x.toFixed(1) + " " + baselineY + " Z";
-        return { line, area };
-      }
-
-      function renderHoodOverview(wrap) {
-        const inTok = ECON.totalInputTokens || 0;
-        const outTok = ECON.totalOutputTokens || 0;
-        const totalTok = inTok + outTok;
-        const avgCritic = TELEM.averageCriticScore;
-
-        const kpis = el("div", "hood-kpis");
-        [
-          { lbl: "Processed tokens", val: fmtCompact(totalTok), sub: fmtCompact(inTok) + " in · " + fmtCompact(outTok) + " out" },
-          { lbl: "Est. compute", val: fmtUsd(ECON.listPriceEquivalentUsd || 0), sub: fmtUsd(ECON.actualOutOfPocketUsd || 0) + " actual · $" + (ECON.budgetCapUsd || 5).toFixed(2) + " cap" },
-          { lbl: "Critic score", val: avgCritic !== null && avgCritic !== undefined ? Number(avgCritic).toFixed(1) + "/10" : "—", sub: (TELEM.criticApprovals || 0) + " passed · " + (TELEM.criticVetoes || 0) + " vetoed" },
-          { lbl: "False positives", val: String(TELEM.falsePositivesDropped || 0), sub: (SHIFT.crashRecoveryCount || 0) + " SIGKILL · 0 dup PRs" },
-        ].forEach((k) => {
-          const col = el("div");
-          col.appendChild(el("div", "hood-kpi-lbl", k.lbl));
-          col.appendChild(el("div", "hood-kpi-val num", k.val));
-          col.appendChild(el("div", "hood-kpi-sub num", k.sub));
-          kpis.appendChild(col);
-        });
-        wrap.appendChild(kpis);
-
-        // Compact activity spline
-        if (TIMELINE.length > 0) {
-          const startMs = Date.parse(SHIFT.startedAt || "") || Date.parse(TIMELINE[0].timestamp) || Date.now();
-          const lastMs = Date.parse(SHIFT.endedAt || "") || Date.parse(TIMELINE[TIMELINE.length - 1].timestamp) || startMs;
-          const spanMs = Math.max(1000, lastMs - startMs, (SHIFT.durationMinutes || 0) * 60_000);
-          const N = 20;
-          const buckets = new Array(N).fill(0);
-          TIMELINE.forEach((ev) => {
-            const ms = Date.parse(ev.timestamp || "") || startMs;
-            const idx = Math.min(N - 1, Math.max(0, Math.floor(((ms - startMs) / spanMs) * N)));
-            buckets[idx] += 1;
-          });
-          const maxVal = Math.max(3, ...buckets);
-          const W = 720;
-          const H = 150;
-          const padL = 32;
-          const padR = 10;
-          const padT = 12;
-          const padB = 22;
-          const plotW = W - padL - padR;
-          const plotH = H - padT - padB;
-          const baseY = padT + plotH;
-
-          const chartBox = el("div", "chart-box");
-          const svg = svgEl("svg", { class: "chart-svg", viewBox: "0 0 " + W + " " + H });
-          const defs = svgEl("defs");
-          const grad = svgEl("linearGradient", { id: "lark-hood-grad", x1: "0", y1: "0", x2: "0", y2: "1" });
-          grad.appendChild(svgEl("stop", { offset: "0%", "stop-color": "#8b7cf6", "stop-opacity": "0.24" }));
-          grad.appendChild(svgEl("stop", { offset: "100%", "stop-color": "#8b7cf6", "stop-opacity": "0" }));
-          defs.appendChild(grad);
-          svg.appendChild(defs);
-
-          for (let i = 0; i <= 2; i++) {
-            const y = baseY - (i / 2) * plotH;
-            svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "rgba(255,255,255,0.07)", "stroke-width": "1" }));
-            const t = svgEl("text", { x: padL - 8, y: y + 3.5, "text-anchor": "end", fill: "#71717a", "font-size": "10.5" });
-            t.textContent = String(Math.round((i / 2) * maxVal));
-            svg.appendChild(t);
-          }
-
-          const pts = buckets.map((v, i) => ({
-            x: padL + (i / (N - 1)) * plotW,
-            y: baseY - (v / maxVal) * plotH,
-          }));
-          const p = buildSmoothPath(pts, baseY);
-          if (p.area) svg.appendChild(svgEl("path", { d: p.area, fill: "url(#lark-hood-grad)" }));
-          svg.appendChild(svgEl("path", { d: p.line, fill: "none", stroke: "#8b7cf6", "stroke-width": "1.8" }));
-          chartBox.appendChild(svg);
-          wrap.appendChild(chartBox);
-        }
-      }
-
+      /* ── Shift Details Drawer (Tables Only, Zero Charts) ─── */
       function renderHoodModels(wrap) {
         const entries = Object.entries(ECON.byModel || {})
           .map(([model, s]) => ({ model, calls: s.calls || 0, tokens: s.tokens || 0, costUsd: s.costUsd || 0, fallbacks: s.fallbacks || 0 }))
@@ -1735,32 +1463,20 @@
           wrap.appendChild(el("div", "val-muted", "No model calls recorded."));
           return;
         }
-        const totalCost = entries.reduce((a, r) => a + r.costUsd, 0);
-        const totalTok = entries.reduce((a, r) => a + r.tokens, 0);
-
         const tbl = el("table", "data-table");
         const thead = el("thead");
         const trH = el("tr");
-        ["Model", "Calls", "Fallbacks", "Cost", "Share", "Tokens"].forEach((h, i) => trH.appendChild(el("th", i > 0 ? "right" : "", h)));
+        ["Model", "Calls", "Fallbacks", "Est. Cost", "Tokens"].forEach((h, i) => trH.appendChild(el("th", i > 0 ? "right" : "", h)));
         thead.appendChild(trH);
         tbl.appendChild(thead);
 
         const tbody = el("tbody");
         entries.forEach((row) => {
-          const share = totalCost > 0 ? (row.costUsd / totalCost) * 100 : totalTok > 0 ? (row.tokens / totalTok) * 100 : 0;
           const tr = el("tr");
-          const tdM = el("td");
-          tdM.appendChild(el("div", "mono val-bright", row.model));
-          const sb = el("div", "share-bar");
-          const sf = el("div", "share-bar-fill");
-          sf.style.width = Math.max(2, share).toFixed(1) + "%";
-          sb.appendChild(sf);
-          tdM.appendChild(sb);
-          tr.appendChild(tdM);
+          tr.appendChild(el("td", "mono val-bright", row.model));
           tr.appendChild(el("td", "right num", String(row.calls)));
           tr.appendChild(el("td", "right num " + (row.fallbacks > 0 ? "val-amber" : "val-muted"), String(row.fallbacks)));
           tr.appendChild(el("td", "right num val-bright", fmtUsd(row.costUsd)));
-          tr.appendChild(el("td", "right num", share.toFixed(1) + "%"));
           tr.appendChild(el("td", "right num", fmtCompact(row.tokens)));
           tbody.appendChild(tr);
         });
@@ -1792,7 +1508,7 @@
           tr.appendChild(el("td", "right num " + ((r.passes || 0) > 0 ? "val-green" : "val-muted"), String(r.passes || 0)));
           tr.appendChild(el("td", "right num " + ((r.vetoesOrFailures || 0) > 0 ? "val-amber" : "val-muted"), String(r.vetoesOrFailures || 0)));
           tr.appendChild(el("td", "right num val-muted", fmtLatency(r.avgLatencyMs)));
-          tr.appendChild(el("td", "right num", r.tokens > 0 ? fmtCompact(r.tokens) : "—"));
+          tr.appendChild(el("td", "right num", r.tokens > 0 ? fmtCompact(r.tokens) : "-"));
           tbody.appendChild(tr);
         });
         tbl.appendChild(tbody);
@@ -1813,10 +1529,10 @@
         const gate = (fin && fin.qualityGateStatus) || (base && base.qualityGateStatus) || "NONE";
 
         const rows = [
-          ["SonarQube bugs", baseBugs ?? "—", finBugs ?? "—"],
-          ["Code smells", baseSmells ?? "—", finSmells ?? "—"],
-          ["Vulnerabilities", baseVulns ?? "—", finVulns ?? "—"],
-          ["Test coverage", baseCov !== null ? baseCov.toFixed(1) + "%" : "—", finCov !== null ? finCov.toFixed(1) + "%" : "—"],
+          ["SonarQube bugs", baseBugs ?? "-", finBugs ?? "-"],
+          ["Code smells", baseSmells ?? "-", finSmells ?? "-"],
+          ["Vulnerabilities", baseVulns ?? "-", finVulns ?? "-"],
+          ["Test coverage", baseCov !== null ? baseCov.toFixed(1) + "%" : "-", finCov !== null ? finCov.toFixed(1) + "%" : "-"],
           ["Quality gate", (base && base.qualityGateStatus) || "NONE", gate],
         ];
         const tbl = el("table", "data-table");
@@ -1851,10 +1567,10 @@
           case "CRITIC_VETOED": return "Critic vetoed" + (p.score !== undefined ? " (" + p.score + "/10)" : "");
           case "ESCALATED_RED": return "Held high-risk task untouched";
           case "FALSE_POSITIVE_DROPPED": return "Dropped false positive: " + (p.symbol || p.kind || "candidate");
-          case "REPORT_DEPLOYED": return "Published live report" + (p.reportUrl ? " -> " + p.reportUrl : "");
+          case "REPORT_DEPLOYED": return "Published live report" + (p.reportUrl ? " (" + p.reportUrl + ")" : "");
           case "SLACK_NOTIFIED": return "Sent Slack summary";
           case "WHATSAPP_NOTIFIED": return "Sent WhatsApp summary";
-          default: return ev.agentName || "—";
+          default: return ev.agentName || "-";
         }
       }
 
@@ -1899,14 +1615,37 @@
       function renderHoodContent() {
         const wrap = document.getElementById("hood-content");
         wrap.textContent = "";
-        if (state.hoodTab === "overview") renderHoodOverview(wrap);
-        else if (state.hoodTab === "models") renderHoodModels(wrap);
+        if (state.hoodTab === "models") renderHoodModels(wrap);
         else if (state.hoodTab === "agents") renderHoodAgents(wrap);
         else if (state.hoodTab === "health") renderHoodHealth(wrap);
         else renderHoodTimeline(wrap);
       }
 
+      function syncMainTab() {
+        const reviewSec = document.getElementById("attention-section");
+        const readySec = document.getElementById("ready-section");
+        const toggleEl = document.getElementById("ready-view-toggle");
+        const isReview = state.mainTab === "review";
+
+        reviewSec.classList.toggle("section-hidden", !isReview);
+        readySec.classList.toggle("section-hidden", isReview);
+        toggleEl.style.display = !isReview && greenTasks.length > 0 ? "inline-flex" : "none";
+
+        document.querySelectorAll("[data-main-tab]").forEach((btn) => {
+          const active = btn.getAttribute("data-main-tab") === state.mainTab;
+          btn.classList.toggle("active", active);
+          btn.setAttribute("aria-selected", String(active));
+        });
+      }
+
       /* ── Wire Interactive Controls ────────────────────────── */
+      document.querySelectorAll("[data-main-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.mainTab = btn.getAttribute("data-main-tab") || "review";
+          syncMainTab();
+        });
+      });
+
       document.querySelectorAll("[data-ready-view]").forEach((btn) => {
         btn.addEventListener("click", () => {
           state.readyView = btn.getAttribute("data-ready-view") || "grouped";
@@ -1915,20 +1654,11 @@
         });
       });
 
-      const skippedToggle = document.getElementById("skipped-toggle");
-      const skippedDisc = document.getElementById("skipped-disclosure");
-      if (skippedToggle && skippedDisc) {
-        skippedToggle.addEventListener("click", () => {
-          const open = skippedDisc.classList.toggle("open");
-          skippedToggle.setAttribute("aria-expanded", String(open));
-        });
-      }
-
       const hoodToggle = document.getElementById("hood-toggle");
-      const hoodDisc = document.getElementById("hood-disclosure");
-      if (hoodToggle && hoodDisc) {
+      const detailsWrap = document.getElementById("details-wrap");
+      if (hoodToggle && detailsWrap) {
         hoodToggle.addEventListener("click", () => {
-          const open = hoodDisc.classList.toggle("open");
+          const open = detailsWrap.classList.toggle("open");
           hoodToggle.setAttribute("aria-expanded", String(open));
           if (open) renderHoodContent();
         });
@@ -1936,7 +1666,7 @@
 
       document.querySelectorAll("[data-hood-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          state.hoodTab = btn.getAttribute("data-hood-tab") || "overview";
+          state.hoodTab = btn.getAttribute("data-hood-tab") || "models";
           document.querySelectorAll("[data-hood-tab]").forEach((b) => b.classList.toggle("active", b === btn));
           renderHoodContent();
         });
@@ -1947,10 +1677,10 @@
       if (copyBtn && copyLbl) {
         copyBtn.addEventListener("click", async () => {
           const md = [
-            "Lark Morning Briefing (" + (SHIFT.shiftId || "shift").slice(0, 8) + ")",
+            "Lark Morning Report (" + (SHIFT.shiftId || "shift").slice(0, 8) + ")",
             document.getElementById("hero-headline").textContent,
             document.getElementById("hero-brief").textContent,
-            "Ready PRs: " + (COUNTS.greenReadyPrs || 0) + " | Draft: " + (COUNTS.yellowDraftPrs || 0) + " | Held (Red): " + (COUNTS.redEscalations || 0) + " | Skipped: " + (COUNTS.skippedBlocked || 0),
+            "Ready PRs: " + (COUNTS.greenReadyPrs || 0) + " | Draft PRs: " + (COUNTS.yellowDraftPrs || 0) + " | Security alerts: " + (COUNTS.redEscalations || 0),
           ].join("\n");
           try {
             await navigator.clipboard.writeText(md);
@@ -1967,10 +1697,11 @@
       }
 
       /* ── Initial Render ───────────────────────────────────── */
-      renderMorningPulse();
+      renderSummary();
       renderAttentionSection();
       renderReadySection();
-      renderSkippedDisclosure();
+      updateReviewProgress();
+      syncMainTab();
     })();
   </script>
 </body>

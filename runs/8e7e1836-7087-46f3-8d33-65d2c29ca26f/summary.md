@@ -8,7 +8,7 @@
 - **False Positives Filtered:** 1
 - **Cross-Model Critic Avg Score:** 7.8/10 (16 vetoed)
 
-> Overnight shift shipped 6 Green verified PRs with an average critic score of 7.8. Team attention is needed first on Yellow Draft PR #30 and Red Security Escalations involving CORS/Storage Poisoning. Durability held across 3 crash recoveries with zero out-of-pocket cost ($0.75 list value).
+> Lark completed 35 verified maintenance PR(s) (29 Ready, 6 Draft), safely escalated 5 high-risk finding(s) without touching code, and cleanly skipped 13 task(s) after bounded retries. Crash recoveries: 3. Out-of-pocket spend: $0.0000 (list-price equiv: $0.7543). Cross-model Critic avg: 7.8/10 (16 vetoed). Filtered 1 false-positive doc candidate(s).
 
 ## Morning Review Queue Summary
 | Risk Queue | Count |

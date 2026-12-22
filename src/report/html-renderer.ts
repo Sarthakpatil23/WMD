@@ -82,7 +82,7 @@ export function renderMorningStandupHtml(payload: MorningReportPayload): string 
 
   const shortId = payload.shift.shiftId.slice(0, 8);
   const durationLabel = formatDurationShort(payload.shift.durationMinutes);
-  const titleHtml = `<title>Lark — Morning Standup (${escapeHtml(shortId)})</title>`;
+  const titleHtml = `<title>Lark · Morning Report (${escapeHtml(shortId)})</title>`;
 
   // Keep the standalone morning briefing lightweight & focused on PR gists + links:
   // strip bulky raw unified code diffs from the embedded HTML payload (full diffs live on GitHub PRs and in morning-report.json).
@@ -102,9 +102,9 @@ export function renderMorningStandupHtml(payload: MorningReportPayload): string 
   ].join("\n");
 
   const noscriptSummary = escapeHtml(
-    `Lark Shift ${shortId} (${payload.shift.status}, ${durationLabel}) — ` +
+    `Lark Shift ${shortId} (${payload.shift.status}, ${durationLabel}): ` +
       `Ready PRs: ${payload.counts.greenReadyPrs}, Draft PRs: ${payload.counts.yellowDraftPrs}, ` +
-      `Escalated: ${payload.counts.redEscalations}, Skipped: ${payload.counts.skippedBlocked}. ` +
+      `Escalated: ${payload.counts.redEscalations}. ` +
       `${payload.shift.executiveBrief}`,
   );
 
