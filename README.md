@@ -75,8 +75,18 @@ npm run dev -- agent report --notify                       # Render Morning Repo
 npm run dev -- report deploy --repo owner/repo             # Publish live HTML report to GitHub Pages
 ```
 
-Inside **Tirion CLI / Desktop**, you can also invoke the slash commands directly:
-`/scout <repo>` → `/assess` → `/fix` → `/standup` → `/nightshift <repo>` → `/dz-status`.
+### Tirion Slash Commands (`.tirion/prompts/`)
+
+Inside **Tirion CLI** or **Tirion Desktop**, run any stage directly with these custom `/` commands:
+
+| Command | Arguments | Use |
+| :--- | :--- | :--- |
+| `/scout` | `<repo-url-or-path> [--sonar-project <key>] [--sonar-scan] [--no-sonar] [--new-shift]` | Auto-provisions/scans the repo on SonarQube Cloud, runs `ScoutAgent` + `ScoutCritic`, and writes `scout-issues.md`. |
+| `/assess` | `[--shift-id <uuid>]` | Scores blast radius (`Green` / `Yellow` / `Red`), quarantines Red security items untouched with advisories, and writes `assessment.md`. |
+| `/fix` | `[max-tasks] [--dry-run] [--pillar quality\|coverage\|docs] [--task-id <id>]` | Auto-assesses if needed, then runs `Fixer → 5-Stage Verifier (+ Critic) → Publisher` in isolated worktrees to open verified PRs. |
+| `/standup` | `[--shift-id <uuid>] [--no-ai] [--notify]` | Runs `ReporterAgent` + `StandupSynthesizer` to generate `morning-report.html`, `morning-report.json`, and `summary.md`. |
+| `/nightshift` | `<repo-url-or-path> [--duration-min 375] [--budget 5.00] [--max-tasks <n>] [--dry-run]` | Runs the full end-to-end unattended Night Shift (`Scout → Assess → Fix → Verify → Publish → Morning Report`) with `SIGKILL` crash recovery. |
+| `/dz-status` | `[--shift-id <uuid>]` | Shows active shift status, PR counts, Red escalations, and remaining pending queue from SQLite. |
 
 ### Operational Scripts
 
