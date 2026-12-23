@@ -50,6 +50,18 @@ export interface DeployMorningReportResult {
   readonly error?: string;
 }
 
+function trimSlashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) === 47) {
+    start += 1;
+  }
+  while (end > start && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(start, end);
+}
+
 /**
  * Computes deterministic GitHub Pages HTTPS URLs for an owner/repo slug and shiftId.
  */
@@ -57,7 +69,7 @@ export function buildGitHubPagesUrls(
   repoSlug: string,
   shiftId: string,
 ): { readonly baseUrl: string; readonly reportUrl: string; readonly latestUrl: string } {
-  const cleaned = repoSlug.trim().replace(/^\/+|\/+$/g, "");
+  const cleaned = trimSlashes(repoSlug.trim());
   const [owner = "", repo = ""] = cleaned.split("/");
   if (!owner || !repo) {
     throw new Error(`Invalid GitHub repo slug '${repoSlug}'. Expected 'owner/repo'.`);

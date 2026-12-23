@@ -310,7 +310,10 @@ export function extractTirionProgressCheckpoint(
     }
   }
 
-  const rawText = (lastMessage.trim() || textChunks.join("").trim()).replace(/\s+\n/g, "\n");
+  const rawText = (lastMessage.trim() || textChunks.join("").trim())
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .join("\n");
   const rawReasoning = reasoningChunks.join("").trim();
 
   return {

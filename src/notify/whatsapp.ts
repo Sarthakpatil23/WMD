@@ -258,8 +258,24 @@ export async function sendCallMeBotWhatsAppMessage(
       signal: AbortSignal.timeout(timeoutMs),
     });
     const rawBody = await response.text();
-    const cleanedBody = rawBody
-      .replace(/<[^>]+>/g, " ")
+    const parts: string[] = [];
+    let cursor = 0;
+    while (cursor < rawBody.length) {
+      const open = rawBody.indexOf("<", cursor);
+      if (open === -1) {
+        parts.push(rawBody.slice(cursor));
+        break;
+      }
+      const close = rawBody.indexOf(">", open + 1);
+      if (close === -1) {
+        parts.push(rawBody.slice(cursor));
+        break;
+      }
+      parts.push(rawBody.slice(cursor, open), close > open + 1 ? " " : rawBody.slice(open, close + 1));
+      cursor = close + 1;
+    }
+    const cleanedBody = parts
+      .join("")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 240);

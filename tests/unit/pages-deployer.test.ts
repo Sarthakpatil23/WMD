@@ -9,6 +9,7 @@ import { buildSlackShiftPayload } from "../../src/notify/slack.js";
 import {
   buildGitHubPagesUrls,
   deployMorningReportToGitHubPages,
+  ensureGitHubPagesEnabled,
   type PagesCommandExecutor,
 } from "../../src/report/pages-deployer.js";
 import { openStateDatabase } from "../../src/state/db.js";
@@ -178,6 +179,141 @@ describe("GitHub Pages Live Report Deployer", () => {
       expect(actionBlock).toBeDefined();
       expect(actionBlock!.elements[0]!.url).toBe(res.reportUrl);
       expect(actionBlock!.elements[0]!.text.text).toContain("Open Morning Briefing");
+    } finally {
+      db.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("validates repo slugs, missing HTML files, and handles ensureGitHubPagesEnabled responses", async () => {
+    expect(() => buildGitHubPagesUrls("invalid-slug", "shift-1")).toThrow(/Invalid GitHub repo slug/);
+    expect(buildGitHubPagesUrls("/Owner/Repo/", "shift-1").baseUrl).toBe("https://owner.github.io/Repo");
+
+    const missing = await deployMorningReportToGitHubPages({
+      shiftId: "shift-missing",
+      htmlPath: path.join(os.tmpdir(), "nonexistent-lark-report-999999.html"),
+      repoSlug: "Sarthakpatil23/WMD",
+    });
+    expect(missing.ok).toBe(false);
+    expect(missing.error).toContain("not found");
+
+    const alreadyEnabled = await ensureGitHubPagesEnabled({
+      repoSlug: "Sarthakpatil23/WMD",
+      branch: "gh-pages",
+      cwd: os.tmpdir(),
+      exec: async () => ({
+        stdout: JSON.stringify({ html_url: "https://sarthakpatil23.github.io/WMD/" }),
+        stderr: "",
+      }),
+    });
+    expect(alreadyEnabled).toEqual({
+      enabledNow: false,
+      htmlUrl: "https://sarthakpatil23.github.io/WMD/",
+    });
+
+    const conflict409 = await ensureGitHubPagesEnabled({
+      repoSlug: "Sarthakpatil23/WMD",
+      branch: "gh-pages",
+      cwd: os.tmpdir(),
+      exec: async (_cmd, args) => {
+        if (args.includes("POST")) {
+          throw new Error("HTTP 409: Pages already exists");
+        }
+        throw new Error("HTTP 404");
+      },
+    });
+    expect(conflict409).toEqual({ enabledNow: false, htmlUrl: null });
+
+    await expect(
+      ensureGitHubPagesEnabled({
+        repoSlug: "Sarthakpatil23/WMD",
+        branch: "gh-pages",
+        cwd: os.tmpdir(),
+        exec: async () => {
+          throw new Error("HTTP 500 Internal Server Error");
+        },
+      }),
+    ).rejects.toThrow("HTTP 500");
+  });
+
+  it("handles unchanged redeploys, waitUntilLive=false, poll timeout, and redacted failure logging", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lark-pages-redeploy-"));
+    const bareRemote = path.join(dir, "remote.git");
+    const htmlPath = path.join(dir, "morning-report.html");
+    fs.writeFileSync(htmlPath, "<!DOCTYPE html><html><body>Same Report</body></html>", "utf8");
+    execFileSync("git", ["init", "--bare", bareRemote]);
+
+    const db = openStateDatabase(":memory:");
+    try {
+      const repo = new StateRepository(db);
+      const shift = repo.createShift({
+        repoPath: dir,
+        repoRemoteUrl: "https://github.com/Sarthakpatil23/WMD.git",
+        defaultBranch: "main",
+        sonarOrg: "org",
+        sonarProjectKey: "proj",
+        budgetCapUsd: 5,
+      });
+      const eventLogger = new ShiftEventLogger(db, path.join(dir, "runs"));
+
+      const localExec: PagesCommandExecutor = async (command, args, options) => {
+        if (command === "gh") {
+          throw new Error("gh unavailable");
+        }
+        // Simulate missing git user config on first commit to exercise fallback identity args
+        if (command === "git" && args[0] === "config") {
+          throw new Error("not set");
+        }
+        const out = execFileSync(command, [...args], { cwd: options.cwd, encoding: "utf8" });
+        return { stdout: out, stderr: "" };
+      };
+
+      // First deploy with waitUntilLive: false
+      const first = await deployMorningReportToGitHubPages({
+        shiftId: shift.shift_id,
+        htmlPath,
+        repoSlug: "Sarthakpatil23/WMD",
+        remoteUrl: bareRemote,
+        waitUntilLive: false,
+        exec: localExec,
+      });
+      expect(first.ok).toBe(true);
+      expect(first.liveVerified).toBe(false);
+      expect(first.commitSha).not.toBeNull();
+
+      // Second deploy with identical HTML clones existing gh-pages and hits no-op commit path + poll timeout
+      const second = await deployMorningReportToGitHubPages({
+        shiftId: shift.shift_id,
+        htmlPath,
+        repoSlug: "Sarthakpatil23/WMD",
+        remoteUrl: bareRemote,
+        waitUntilLive: true,
+        maxWaitMs: 0,
+        pollIntervalMs: 5,
+        exec: localExec,
+        fetchImpl: async () => {
+          throw new Error("network down");
+        },
+        sleep: async () => {},
+      });
+      expect(second.ok).toBe(true);
+      expect(second.liveVerified).toBe(false);
+      expect(second.commitSha).toBe(first.commitSha);
+
+      // Failure path redacts secrets and logs REPORT_DEPLOY_FAILED
+      const failed = await deployMorningReportToGitHubPages({
+        shiftId: shift.shift_id,
+        htmlPath,
+        repoSlug: "Sarthakpatil23/WMD",
+        remoteUrl: bareRemote,
+        eventLogger,
+        exec: async () => {
+          throw new Error("push failed with ghp_1234567890abcdefghijklmnopqrstuvwxyz1234");
+        },
+      });
+      expect(failed.ok).toBe(false);
+      expect(failed.error).not.toContain("ghp_1234567890");
+      expect(eventLogger.listEvents(shift.shift_id).some((e) => e.eventType === "REPORT_DEPLOY_FAILED")).toBe(true);
     } finally {
       db.close();
       fs.rmSync(dir, { recursive: true, force: true });

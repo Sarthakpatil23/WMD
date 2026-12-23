@@ -35,8 +35,33 @@ const defaultGitRunner: GitCommandRunner = async (args, cwd) => {
   return { stdout, stderr };
 };
 
+const GIT_BINARY =
+  ["/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git"].find((candidate) =>
+    fs.existsSync(candidate),
+  ) ?? "/usr/bin/git";
+
+function trimChar(value: string, charCode: number): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) === charCode) {
+    start += 1;
+  }
+  while (end > start && value.charCodeAt(end - 1) === charCode) {
+    end -= 1;
+  }
+  return value.slice(start, end);
+}
+
+function trimTrailingSlash(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 export function extractGitHubSlugFromUrl(remoteUrl: string): string {
-  const cleaned = remoteUrl.trim().replace(/\/+$/, "");
+  const cleaned = trimTrailingSlash(remoteUrl.trim());
   const match = /github\.com[:/]([^/\s]+\/[^/.\s]+?)(?:\.git)?$/i.exec(cleaned);
   return match?.[1] ?? "unknown/repo";
 }
@@ -79,7 +104,7 @@ export function normalizeRemoteRepoUrl(rawTarget: string): string {
       trimmed,
     );
     if (ghWebMatch?.[1]) {
-      const base = ghWebMatch[1].replace(/\/+$/, "");
+      const base = trimTrailingSlash(ghWebMatch[1]);
       return base.endsWith(".git") ? base : `${base}.git`;
     }
     return trimmed;
@@ -160,7 +185,7 @@ export function doesRepoMatchEnvSonarKey(repoSlug: string, repoPath: string, env
 }
 
 function sanitizeSonarKeySegment(raw: string): string {
-  const cleaned = raw.trim().replace(/[^A-Za-z0-9_.:-]+/g, "-").replace(/^-+|-+$/g, "");
+  const cleaned = trimChar(raw.trim().replace(/[^A-Za-z0-9_.:-]+/g, "-"), 45);
   return cleaned || "repo";
 }
 
@@ -209,7 +234,7 @@ export function deriveSonarProjectKeyForRepo(
 
 export function getHeadCommitTimestampIso(repoPath: string): string | null {
   try {
-    const out = execFileSync("git", ["log", "-1", "--format=%cI"], {
+    const out = execFileSync(GIT_BINARY, ["log", "-1", "--format=%cI"], {
       cwd: repoPath,
       encoding: "utf8",
       timeout: 10_000,

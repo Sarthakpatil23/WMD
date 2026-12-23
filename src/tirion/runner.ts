@@ -695,7 +695,8 @@ export class HeadlessTirionRunner {
     let hopsCount = 0;
     let contextResumed = false;
 
-    for (let idx = 0; idx < maxHops; idx += 1) {
+    let idx = 0;
+    while (idx < maxHops) {
       const route = candidateRoutes[idx]!;
       hopsCount += 1;
 
@@ -882,7 +883,7 @@ export class HeadlessTirionRunner {
           });
 
           // Jump loop index so next iteration lands directly on `nextIdx`
-          idx = nextIdx - 1;
+          idx = nextIdx;
           continue;
         }
       }

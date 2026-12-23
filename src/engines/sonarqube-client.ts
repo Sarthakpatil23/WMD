@@ -210,8 +210,20 @@ function extractScanMetadataFromOutput(output: string): {
   };
 }
 
+function trimDashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) === 45) {
+    start += 1;
+  }
+  while (end > start && value.charCodeAt(end - 1) === 45) {
+    end -= 1;
+  }
+  return value.slice(start, end);
+}
+
 function sanitizeSonarKeyPart(value: string): string {
-  const cleaned = value.trim().replace(/[^A-Za-z0-9_.:-]+/g, "-").replace(/^-+|-+$/g, "");
+  const cleaned = trimDashes(value.trim().replace(/[^A-Za-z0-9_.:-]+/g, "-"));
   return cleaned || "repo";
 }
 
