@@ -9,6 +9,14 @@
 
 ---
 
+## Overnight Shift Results
+
+Verified SonarQube Cloud before/after results from an autonomous overnight shift on `Sarthakpatil23_Odoo-Hackathon` (`093efed` → `46bb40a`) — cutting Bugs and Code Smells by **77.6%** while leaving all 4 security vulnerabilities untouched and escalated as `TIER_3_RED`:
+
+![Before → After Results (Sarthakpatil23_Odoo-Hackathon)](./assets/before-after-results.png)
+
+---
+
 ## What the Agents Do
 
 Lark runs a durable pipeline of **6 specialist agents** plus a **CrashRecovery** worker. Every code edit happens in an isolated Git worktree (`lark/<pillar>/<taskId>`), passes a 5-stage verification gate, and opens a GitHub PR for human review.
